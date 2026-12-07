@@ -129,7 +129,7 @@ export const topFace = (g) => topCard(g)[g.side];
 
 export function playable(g, face) {
   // Копится штраф (+1/+5/+2) — перекинуть можно только такой же картой.
-  if (g.pending) return face.k === g.pending.kind;
+  if (g.pending) return g.pending.kind !== "wildcolor" && face.k === g.pending.kind;
   if (WILDS.has(face.k)) return true;
   if (face.c === g.color) return true;
   const t = topFace(g);
@@ -306,6 +306,24 @@ export function act(g, pid, action, payload = {}) {
   }
   if (action === "draw") {
     if (g.phase !== "play") throw fail("Вы уже взяли карту — сыграйте её или пропустите ход");
+    // «Тяни до цвета»: игрок сам берёт по карте, пока не выпадет названный цвет, потом пропускает ход.
+    if (g.pending?.kind === "wildcolor") {
+      const w = g.pending;
+      let d;
+      // payload.all — дотянуть сразу до конца (когда время на ход вышло).
+      for (;;) {
+        [d] = drawCards(g, p, 1);
+        g.turnAt = Date.now();
+        if (!d) break;
+        w.amount++;
+        if (d[g.side].c === w.color && --w.left === 0) break;
+        if (!payload.all) return;
+      }
+      g.pending = null;
+      log(g, d ? `${p.name} тянет до цвета: +${w.amount} и пропускает ход` : `${p.name}: колода кончилась (+${w.amount}), ход пропущен`);
+      setTurn(g, 1);
+      return;
+    }
     // Накопились штрафные (+1/+5/+2) — нечем перекинуть или не хочешь: берёшь всё и пропускаешь ход.
     if (g.pending) {
       const { amount } = g.pending;
@@ -405,6 +423,14 @@ function play(g, pi, { card, cards, color, shout } = {}) {
       break;
     }
     case "wildcolor": {
+      if (p.hand.length) {
+        // Следующий игрок тянет сам (кнопкой «Взять карту»), пока не выпадет цвет.
+        g.pending = { kind: "wildcolor", color, left: m, amount: 0 };
+        log(g, `${next.name} тянет из колоды, пока не выпадет цвет «${COLOR_NAMES[color]}»`);
+        step = 1;
+        break;
+      }
+      // Последней картой — тянет сразу (это идёт в очки).
       let k = 0;
       for (let i = 0; i < m; i++) {
         for (;;) {
@@ -542,7 +568,7 @@ export function view(g, pid) {
     result: g.result,
     champion: g.champion || null,
     log: g.log.slice(-60),
-    pending: g.pending || null, // накопленный штраф: { kind, amount }
+    pending: g.pending || null, // накопленный штраф { kind, amount } или «тяни до цвета» { kind, color, left, amount }
     players: g.players.map((p, i) => ({
       id: p.id,
       name: p.name,

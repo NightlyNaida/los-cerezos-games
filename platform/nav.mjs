@@ -145,3 +145,6 @@ if (document.readyState === "loading") {
 } else {
   init();
 }
+
+// Профиль игрока (аватарка, значки, достижения, друзья) — кнопка рядом с «Игры». См. /platform/profile.mjs.
+import("/platform/profile.mjs").catch(() => {});

@@ -849,6 +849,7 @@ const roomChoices = () =>
 function render() {
   if (!$("#board")) gameShell();
   const table = lab ? "lab:" + labEpoch : room || "practice:" + g.host;
+  if (!lab && g) window.dispatchEvent(new CustomEvent("lc:game", { detail: { game: "monopoly", key: table, you: you, view: g } })); // достижения и аватарки платформы
   const waiting = activeTrade(g);
   updateTurnNotice(loading || (room && !online) ? null : g, you, table, connected, waiting);
   if (lab) paintLab();

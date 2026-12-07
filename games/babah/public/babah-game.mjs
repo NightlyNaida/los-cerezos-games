@@ -1,35 +1,51 @@
-// «БАБАХ!» — чистая логика игры (браузер и сервер).
+// «Носок судьбы» — чистая логика игры (браузер и сервер).
 //
-// Хомяки-подрывники. В колоде лежат Петарды (на одну меньше, чем игроков).
-// В свой ход играешь сколько угодно карт, потом тянешь одну из колоды.
-// Вытянул Петарду: есть Ведро воды — тушишь и тайком прячешь Петарду обратно в колоду; нет — БАБАХ, ты выбыл.
-// Кто остался один — победил.
+// Утро в общаге, все собираются на пару. Каждый ход играешь ровно одну карту.
+// Из колоды тянешь, только если тебя заставила чужая карта.
+// Скинул все карты — ушёл на пару, тебя больше не трогают (кроме «Ты забыл ключи!»).
+// «Дырявый носок» можно сыграть, только когда больше нечем, — и это проигрыш.
+// Проигрывает тот, кто уронил носок, или тот, кто остался в общаге последним.
+// (Файл называется babah-*, чтобы не ломать адрес игры и ссылки.)
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
-export const NOPE_MS = 3500; // сколько секунд можно ответить «Ни фига!» после сыгранной карты
-export const HAND_SIZE = 7;
+export const NOPE_MS = 3000; // сколько есть у цели, чтобы ответить «Отмазкой»
+export const HAND_SIZE = 5;
 
+// target: "active" — игрок, который ещё в общаге; "any" — даже тот, кто уже ушёл.
+// give — вместе с картой подкидываешь цели одну свою карту. adult — карта «18+».
 export const CARDS = {
-  bomb: { name: "Петарда", emoji: "🧨", text: "Вытянул — БАБАХ! Если нет Ведра воды, ты выбываешь." },
-  defuse: { name: "Ведро воды", emoji: "🪣", text: "Тушит Петарду. Потом тайком прячешь её обратно в колоду." },
-  attack: { name: "Наезд", emoji: "😤", text: "Не тянешь карту. Следующий ходит дважды." },
-  skip: { name: "Смыться", emoji: "🏃", text: "Заканчиваешь ход, не вытягивая карту." },
-  favor: { name: "Дай-ка", emoji: "🤲", text: "Соперник отдаёт тебе карту на свой выбор." },
-  shuffle: { name: "Встряска", emoji: "🌀", text: "Перемешай колоду." },
-  future: { name: "Подглядеть", emoji: "👀", text: "Посмотри три верхние карты колоды." },
-  nope: { name: "Ни фига!", emoji: "✋", text: "Отменяет чужую карту. В любой момент, даже не в свой ход." },
-  h1: { name: "Хомяк-обжора", emoji: "🍔", hamster: true, text: "Пара таких — стащи карту у соперника." },
-  h2: { name: "Хомяк-качок", emoji: "💪", hamster: true, text: "Пара таких — стащи карту у соперника." },
-  h3: { name: "Хомяк-соня", emoji: "😴", hamster: true, text: "Пара таких — стащи карту у соперника." },
-  h4: { name: "Хомяк-ниндзя", emoji: "🥷", hamster: true, text: "Пара таких — стащи карту у соперника." },
-  h5: { name: "Хомяк-диджей", emoji: "🎧", hamster: true, text: "Пара таких — стащи карту у соперника." },
+  sock: { name: "Дырявый носок", emoji: "🧦", text: "Сыграть можно, только если больше нечем. Сыграл — опозорился и проиграл." },
+  dump: { name: "Не моё!", emoji: "🫴", target: "active", give: true, text: "Подкинь выбранному игроку любую карту из руки." },
+  beer: { name: "Сгоняй за пивом", emoji: "🍺", target: "active", text: "Выбранный игрок тянет 2 карты из колоды." },
+  keys: { name: "Ты забыл ключи!", emoji: "🔑", target: "any", text: "Выбранный игрок тянет 2 карты — даже если уже ушёл на пару. Тогда он возвращается." },
+  sleep: { name: "Проспал", emoji: "😴", text: "Следующий игрок пропускает ход." },
+  door: { name: "Не в ту дверь", emoji: "🚪", text: "Ходы идут в обратную сторону." },
+  bags: { name: "Перепутали рюкзаки", emoji: "🎒", target: "active", text: "Поменяйся всеми картами с выбранным игроком." },
+  pass: { name: "Передай соседу", emoji: "🔄", text: "Каждый передаёт следующему игроку случайную карту." },
+  peek: { name: "Подсмотреть", emoji: "👀", target: "active", text: "Разгляди карты выбранного игрока до конца своего хода." },
+  draft: { name: "Сквозняк", emoji: "🌬️", text: "Все, кроме тебя, тянут по карте." },
+  nope: { name: "Отмазка", emoji: "🙅", text: "Сыграли против тебя — отмени эту карту. В свой ход просто сбрасывается." },
+  wash: { name: "Постирушка", emoji: "🫧", text: "Вмешай Дырявый носок из руки обратно в колоду." },
+  // ---------- 18+ ----------
+  lady: { name: "Проснулся не один", emoji: "💋", adult: true, text: "Рядом девушка лёгкого поведения. Ушла под утро и прихватила 2 твои случайные карты (носки не взяла)." },
+  morning: { name: "Утренняя бодрость", emoji: "🍆", adult: true, text: "Встал раньше всех — и не только ты. Сыграй ещё 2 карты подряд." },
+  shower: { name: "Душ вдвоём", emoji: "🚿", adult: true, target: "active", text: "Экономите воду: ты и выбранный игрок сбрасываете по случайной карте (не носку)." },
+  undies: { name: "Чужие трусы", emoji: "🩲", adult: true, target: "active", give: true, text: "Нашёл под кроватью. Выбранный тянет карту, а ты подкидываешь ему одну свою." },
+  blind: { name: "Свидание вслепую", emoji: "🙈", adult: true, target: "active", text: "Ты и выбранный игрок меняетесь случайными картами не глядя." },
+  oops: { name: "Порвался", emoji: "🎈", adult: true, target: "active", text: "Сюрприз! Выбранный игрок тянет 3 карты." },
+  mom: { name: "Мама зашла не вовремя", emoji: "🫣", adult: true, text: "Все в шоке: следующие два игрока пропускают ход." },
+  walls: { name: "Соседи стучат в стену", emoji: "🔨", adult: true, text: "Шумели всю ночь: оба соседа — слева и справа — тянут по карте." },
 };
-export const ACTIONS = ["attack", "skip", "favor", "shuffle", "future"];
 export const cardName = (k) => CARDS[k]?.name || k;
+export const TARGETED = Object.keys(CARDS).filter((k) => CARDS[k].target);
+const DECK = {
+  sock: 5, dump: 6, beer: 4, keys: 3, sleep: 4, door: 3, bags: 2, pass: 3, peek: 2, draft: 2, nope: 6, wash: 3,
+  lady: 2, morning: 2, shower: 2, undies: 2, blind: 2, oops: 2, mom: 2, walls: 2,
+};
 
 // ---------- Персонажи ----------
-export const AVATARS = ["🐹", "🐭", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯", "🐸", "🐵"];
+export const AVATARS = ["🧑‍🎓", "👩‍🎓", "🧔", "👱‍♀️", "🧑‍🦰", "👩‍🦱", "🧑‍🦲", "🤓", "😎", "🥸"];
 export const AVATAR_COLORS = [
   { name: "Красный", hex: "#e5483a" },
   { name: "Синий", hex: "#3a7be0" },
@@ -82,179 +98,307 @@ function bump(g, extra = {}) {
   g.act = (g.act || 0) + 1;
   g.last = { n: g.act, ...extra };
 }
-const alive = (g) => g.players.filter((p) => !p.out);
-function nextAlive(g, from) {
+const isActive = (p) => !p.safe && !p.lost;
+const active = (g) => g.players.filter(isActive);
+// Следующий игрок, который ещё в общаге (по направлению ходов).
+function nextActive(g, from) {
   const n = g.players.length;
+  const d = g.dir === -1 ? -1 : 1;
   for (let k = 1; k <= n; k++) {
-    const i = (from + k) % n;
-    if (!g.players[i].out) return i;
+    const i = (((from + d * k) % n) + n) % n;
+    if (isActive(g.players[i])) return i;
   }
   return from;
 }
-// Колода: верх — конец массива.
-const topCards = (g, n) => g.deck.slice(-n).reverse();
+function prevActive(g, from) {
+  g.dir = -(g.dir || 1);
+  const i = nextActive(g, from);
+  g.dir = -g.dir;
+  return i;
+}
+const onlySocks = (p) => p.hand.length > 0 && p.hand.every((c) => c.k === "sock");
+const plural = (n, one, few, many) => {
+  const a = Math.abs(n) % 100, b = a % 10;
+  return a > 10 && a < 20 ? many : b > 1 && b < 5 ? few : b === 1 ? one : many;
+};
+const cardsWord = (n) => `${n} ${plural(n, "карту", "карты", "карт")}`;
 
 // ---------- Партия ----------
-export function newGame(seats, { dealer } = {}) {
+// loser — id проигравшего прошлой партии: он начинает с лишним носком.
+export function newGame(seats, { dealer, loser } = {}) {
   const n = seats.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw Error(`Нужно от ${MIN_PLAYERS} до ${MAX_PLAYERS} игроков`);
   const avatars = [];
   for (const s of seats) avatars.push(validAvatar(s.avatar) ? s.avatar : freeAvatar(avatars));
   let id = 1;
-  const make = (k, count) => Array.from({ length: count }, () => ({ id: id++, k }));
-  // Колода как в классике, а на 5–6 игроков — побольше действий.
-  const big = n >= 5 ? 2 : 1;
-  const base = shuffle([
-    ...make("attack", 4 * big), ...make("skip", 4 * big), ...make("favor", 4 * big),
-    ...make("shuffle", 4 * big), ...make("future", 5 * big), ...make("nope", 5 * big),
-    ...["h1", "h2", "h3", "h4", "h5"].flatMap((k) => make(k, 4 * big)),
-  ]);
-  const players = seats.map((s, i) => ({ id: s.id, name: s.name, bot: !!s.bot, avatar: avatars[i], hand: [], out: null }));
-  for (const p of players) {
-    p.hand = base.splice(-HAND_SIZE, HAND_SIZE);
-    p.hand.push(...make("defuse", 1));
-  }
-  const extraDefuse = Math.max(0, Math.min(2, 6 - n));
-  const deck = shuffle([...base, ...make("bomb", n - 1), ...make("defuse", extraDefuse)]);
+  const deck = shuffle(Object.entries(DECK).flatMap(([k, count]) => Array.from({ length: count }, () => ({ id: id++, k }))));
+  const players = seats.map((s, i) => ({ id: s.id, name: s.name, bot: !!s.bot, avatar: avatars[i], hand: [], safe: 0, lost: false, skip: 0 }));
+  const size = n >= 6 ? HAND_SIZE - 1 : HAND_SIZE;
+  // Раздаём без носков, чтобы никто не начинал совсем без шансов, — носки потом вмешиваем.
+  const socks = deck.filter((c) => c.k === "sock");
+  const rest = deck.filter((c) => c.k !== "sock");
+  for (const p of players) p.hand = rest.splice(-size, size);
+  let first = players.findIndex((p) => p.id === loser);
+  if (first < 0) first = Number.isInteger(dealer) ? (dealer + 1) % n : rnd(n);
+  players[first].hand.push({ id: id++, k: "sock" });
   const g = {
-    v: 1,
+    v: 2,
     startedAt: Date.now(),
     players,
-    deck,
+    deck: shuffle([...rest, ...socks]),
     discard: [],
-    dealer: Number.isInteger(dealer) ? dealer % n : rnd(n),
+    dealer: Number.isInteger(dealer) ? dealer % n : 0,
+    turn: first,
     turnsLeft: 1,
-    attacked: false,
+    extra: 0, // сколько ещё карт можно сыграть в этот ход («Утренняя бодрость»)
+    dir: 1,
     phase: "play",
-    pending: null, // сыгранная карта, на которую ещё можно ответить «Ни фига!»
-    favor: null, // { from, to } — кто кому отдаёт карту
-    defuse: null, // { by, card } — кто прячет Петарду
-    peek: null, // { by, ids } — кто подглядел три верхние
+    pending: null, // сыгранная карта, на которую цель ещё может ответить «Отмазкой»
+    peek: null, // { by, of } — кто разглядывает чужие карты
+    safeCount: 0,
     finished: [],
     winner: null,
+    loser: null,
     log: [],
     seq: 0,
     act: 0,
   };
-  g.turn = (g.dealer + 1) % n;
   g.turnAt = Date.now();
-  log(g, `Раздача: по ${HAND_SIZE} карт и Ведру воды. В колоде ${n - 1} ${n - 1 === 1 ? "Петарда" : n - 1 < 5 ? "Петарды" : "Петард"}. Ходит ${g.players[g.turn].name}`);
+  log(g, `Раздача: по ${size} карт. ${players[first].name} начинает — и у него лишний Дырявый носок 🧦`);
   return g;
 }
 
 function setTurn(g, i) {
   g.turn = i;
   g.turnAt = Date.now();
+  g.botActs = 0;
 }
 
-// Один ход закончен: если ходов не осталось — ход переходит дальше.
-function endOneTurn(g) {
+// Партия окончена: p проиграл.
+function finish(g, p, how) {
+  p.lost = true;
+  g.loser = p.id;
+  g.phase = "over";
+  g.pending = null;
+  g.peek = null;
+  const rest = g.players.filter((q) => !q.safe && q !== p);
+  const order = [...g.players.filter((q) => q.safe).sort((a, b) => a.safe - b.safe), ...rest];
+  g.finished = [...order.map((q) => q.id), p.id];
+  g.winner = order[0]?.id || null;
+  bump(g, { kind: "boom", by: p.id });
+  log(g, how);
+  log(g, `Партия окончена. Проиграл ${p.name} 🧦`);
+}
+
+// Кто остался без карт — ушёл на пару. Остался один в общаге — он проиграл.
+function settle(g, first = null) {
+  if (g.phase === "over") return;
+  const empty = active(g).filter((p) => !p.hand.length);
+  // Сначала уходит тот, чей ход (или кто сыграл), потом остальные по кругу.
+  empty.sort((a, b) => (a.id === first ? -1 : b.id === first ? 1 : 0));
+  for (const p of empty) {
+    if (active(g).length <= 1) break;
+    p.safe = ++g.safeCount;
+    p.skip = 0;
+    if (g.peek?.of === p.id) g.peek = null;
+    log(g, `${p.name} уходит на пару — карт больше нет!${p.safe === 1 ? " Первым! 🎓" : ""}`);
+  }
+  const left = active(g);
+  if (left.length === 1) finish(g, left[0], `${left[0].name} остаётся в общаге последним — проигрыш!`);
+}
+
+// Ход сыгран: если можно ещё (бодрость) — ходит тот же, иначе — следующий, с учётом пропусков.
+function endTurn(g) {
+  if (g.phase === "over") return;
   const p = g.players[g.turn];
-  if (g.peek?.by === p.id) g.peek = null;
-  g.turnsLeft--;
-  g.botActs = 0;
-  if (g.turnsLeft > 0 && !p.out) {
-    log(g, `${p.name} ходит ещё раз (осталось ходов: ${g.turnsLeft})`);
+  if (g.extra > 0 && isActive(p)) {
+    g.extra--;
     g.turnAt = Date.now();
     return;
   }
-  g.turnsLeft = 1;
-  g.attacked = false;
-  setTurn(g, nextAlive(g, g.turn));
-}
-
-function knockOut(g, p) {
-  p.out = alive(g).length; // место считаем с конца
-  g.finished.unshift(p.id);
-  if (alive(g).length === 1) {
-    const w = alive(g)[0];
-    w.out = 1;
-    g.winner = w.id;
-    g.finished.unshift(w.id);
-    g.phase = "over";
-    g.pending = null;
-    log(g, `${w.name} — последний выживший. Победа!`);
+  g.extra = 0;
+  if (g.peek?.by === p.id) g.peek = null;
+  let i = g.turn;
+  for (let guard = 0; guard < 50; guard++) {
+    i = nextActive(g, i);
+    const q = g.players[i];
+    if (q.skip > 0 && active(g).length > 1) {
+      q.skip--;
+      log(g, `${q.name} пропускает ход`);
+      continue;
+    }
+    break;
   }
+  setTurn(g, i);
 }
 
-// Применить карту, на которую никто не ответил «Ни фига!» (или ответили чётное число раз).
-function resolve(g) {
-  const pd = g.pending;
-  g.pending = null;
+// Игрок тянет n карт (сколько есть в колоде).
+function draw(g, p, n) {
+  const got = g.deck.splice(-Math.min(n, g.deck.length));
+  p.hand.push(...got);
+  if (got.length) bump(g, { kind: "draw", by: p.id, card: got[got.length - 1].id, count: got.length });
+  return got.length;
+}
+const drawText = (p, want, got) =>
+  got === 0 ? `${p.name} должен тянуть, но колода пуста` : `${p.name} тянет ${cardsWord(got)}${got < want ? " — больше в колоде нет" : ""}`;
+function takeRandom(p, filter = () => true) {
+  const idx = p.hand.map((c, i) => (filter(c) ? i : -1)).filter((i) => i >= 0);
+  if (!idx.length) return null;
+  return p.hand.splice(idx[rnd(idx.length)], 1)[0];
+}
+
+// Применить сыгранную карту (если цель не отмазалась).
+function resolve(g, pd) {
   const by = g.players.find((q) => q.id === pd.by);
-  if (pd.nopes % 2 === 1) {
-    log(g, `«${cardName(pd.kind === "pair" || pd.kind === "triple" ? pd.cardKind : pd.kind)}» отменена — «Ни фига!»`);
-    bump(g, { kind: "noped", by: pd.by });
-    return;
-  }
-  const target = g.players.find((q) => q.id === pd.target);
+  const target = g.players.find((q) => q.id === pd.target) || null;
   switch (pd.kind) {
-    case "attack": {
-      const carry = 0; // как написано на карте: следующий ходит ровно дважды, ходы не копятся
-      if (g.peek?.by === by.id) g.peek = null;
-      const nxt = nextAlive(g, g.turn);
-      setTurn(g, nxt);
-      g.turnsLeft = carry + 2;
-      g.attacked = true;
-      g.botActs = 0;
-      log(g, `Наезд! ${g.players[nxt].name}: ходов подряд — ${g.turnsLeft}`);
+    case "dump":
+    case "undies": {
+      if (!target) break;
+      if (pd.kind === "undies") log(g, drawText(target, 1, draw(g, target, 1)));
+      const at = by.hand.findIndex((c) => c.id === pd.give);
+      const card = at >= 0 ? by.hand.splice(at, 1)[0] : null;
+      if (!card) break;
+      target.hand.push(card);
+      bump(g, { kind: "give", by: by.id, to: target.id, card: card.id });
+      log(g, `${by.name} подкидывает карту игроку ${target.name}`);
       break;
     }
-    case "skip":
-      log(g, `${by.name} смывается без карты`);
-      endOneTurn(g);
-      break;
-    case "shuffle":
-      shuffle(g.deck);
-      g.peek = null;
-      log(g, "Колода перемешана");
-      break;
-    case "future":
-      g.peek = { by: by.id, ids: topCards(g, 3).map((c) => c.id) };
-      log(g, `${by.name} подглядывает три верхние карты`);
-      break;
-    case "favor":
-      if (!target || target.out || !target.hand.length) {
-        log(g, `У игрока ${target?.name} нечего отдать`);
-        break;
-      }
-      g.phase = "favor";
-      g.favor = { from: target.id, to: by.id };
-      g.favorAt = Date.now();
-      log(g, `${target.name} выбирает, какую карту отдать игроку ${by.name}`);
-      break;
-    case "pair": {
-      if (!target || target.out || !target.hand.length) {
-        log(g, `У игрока ${target?.name} нечего стащить`);
-        break;
-      }
-      const [card] = target.hand.splice(rnd(target.hand.length), 1);
-      by.hand.push(card);
-      bump(g, { kind: "steal", by: target.id, to: by.id, card: card.id });
-      log(g, `${by.name} тащит у игрока ${target.name} случайную карту`);
+    case "beer":
+    case "oops": {
+      if (!target) break;
+      const n = pd.kind === "oops" ? 3 : 2;
+      log(g, drawText(target, n, draw(g, target, n)));
       break;
     }
-    case "triple": {
-      const at = target ? target.hand.findIndex((c) => c.k === pd.named) : -1;
+    case "keys": {
+      if (!target) break;
+      const back = !!target.safe;
+      if (back) {
+        target.safe = 0;
+        g.safeCount = Math.max(0, ...g.players.map((q) => q.safe || 0));
+        log(g, `${target.name} возвращается в общагу за ключами!`);
+      }
+      log(g, drawText(target, 2, draw(g, target, 2)));
+      break;
+    }
+    case "sleep": {
+      const q = g.players[nextActive(g, g.turn)];
+      if (q !== by) {
+        q.skip++;
+        log(g, `${q.name} проспит следующий ход`);
+      }
+      break;
+    }
+    case "mom": {
+      let i = g.turn;
+      const hit = [];
+      for (let k = 0; k < 2; k++) {
+        i = nextActive(g, i);
+        const q = g.players[i];
+        if (q === by || hit.includes(q)) break;
+        q.skip++;
+        hit.push(q);
+      }
+      if (hit.length) log(g, `${hit.map((q) => q.name).join(" и ")} в шоке и пропускают ход`);
+      break;
+    }
+    case "door":
+      g.dir = g.dir === -1 ? 1 : -1;
+      log(g, `Ходы теперь идут ${g.dir === -1 ? "в обратную сторону" : "снова по порядку"}`);
+      break;
+    case "bags": {
+      if (!target) break;
+      [by.hand, target.hand] = [target.hand, by.hand];
+      bump(g, { kind: "swapAll", by: by.id, to: target.id });
+      log(g, `${by.name} и ${target.name} перепутали рюкзаки: у ${by.name} теперь ${cardsWord(by.hand.length)}, у ${target.name} — ${cardsWord(target.hand.length)}`);
+      break;
+    }
+    case "blind": {
+      if (!target) break;
+      const mine = takeRandom(by);
+      const theirs = takeRandom(target);
+      if (theirs) by.hand.push(theirs);
+      if (mine) target.hand.push(mine);
+      if (theirs || mine) bump(g, theirs ? { kind: "steal", by: target.id, to: by.id, card: theirs.id } : { kind: "give", by: by.id, to: target.id, card: mine.id });
+      log(g, `${by.name} и ${target.name} меняются картами не глядя`);
+      break;
+    }
+    case "pass": {
+      const ring = active(g);
+      const gifts = ring.map((q) => takeRandom(q));
+      ring.forEach((q, i) => {
+        if (gifts[i]) g.players[nextActive(g, g.players.indexOf(q))].hand.push(gifts[i]);
+      });
+      bump(g, { kind: "pass", by: by.id });
+      log(g, `Все передают по случайной карте ${g.dir === -1 ? "в обратную сторону" : "следующему"}`);
+      break;
+    }
+    case "peek":
+      if (!target) break;
+      g.peek = { by: by.id, of: target.id };
+      log(g, `${by.name} подсматривает в карты игрока ${target.name}`);
+      break;
+    case "draft":
+      for (const q of active(g)) if (q !== by) log(g, drawText(q, 1, draw(g, q, 1)));
+      break;
+    case "walls": {
+      const pi = g.players.indexOf(by);
+      const near = [...new Set([g.players[nextActive(g, pi)], g.players[prevActive(g, pi)]])].filter((q) => q !== by);
+      for (const q of near) log(g, drawText(q, 1, draw(g, q, 1)));
+      break;
+    }
+    case "wash": {
+      const at = by.hand.findIndex((c) => c.k === "sock");
       if (at < 0) {
-        log(g, `У игрока ${target?.name} нет карты «${cardName(pd.named)}»`);
+        log(g, `${by.name} стирает, но носка в руке нет`);
         break;
       }
-      const [card] = target.hand.splice(at, 1);
-      by.hand.push(card);
-      bump(g, { kind: "steal", by: target.id, to: by.id, card: card.id });
-      log(g, `${target.name} отдаёт «${cardName(pd.named)}» игроку ${by.name}`);
+      const [sock] = by.hand.splice(at, 1);
+      g.deck.splice(rnd(g.deck.length + 1), 0, sock);
+      log(g, `${by.name} отстирывает Дырявый носок и тайком кладёт его обратно в колоду`);
       break;
     }
+    case "lady": {
+      const gone = [takeRandom(by, (c) => c.k !== "sock"), takeRandom(by, (c) => c.k !== "sock")].filter(Boolean);
+      g.discard.push(...gone);
+      log(g, gone.length ? `Девушка прихватила у игрока ${by.name} ${cardsWord(gone.length)}` : `У игрока ${by.name} и брать-то нечего`);
+      break;
+    }
+    case "shower": {
+      if (!target) break;
+      const a = takeRandom(by, (c) => c.k !== "sock");
+      const b = takeRandom(target, (c) => c.k !== "sock");
+      g.discard.push(...[a, b].filter(Boolean));
+      log(g, `${by.name} и ${target.name} сбрасывают по карте`);
+      break;
+    }
+    case "morning":
+      g.extra += 2;
+      log(g, `${by.name} играет ещё 2 карты подряд`);
+      break;
+    case "nope":
+      break; // в свой ход просто сбрасывается
   }
 }
 
-// Окно «Ни фига!» истекло — применяем карту. Вызывается таймером (сервер или браузер).
+// Окно «Отмазки» истекло — карта срабатывает. Вызывается таймером (сервер или браузер).
 export function resolvePending(g, now = Date.now()) {
   if (!g.pending || g.phase === "over") return false;
   if (now - g.pending.at < NOPE_MS - 50) return false;
-  resolve(g);
+  const pd = g.pending;
+  g.pending = null;
+  resolve(g, pd);
+  settle(g, pd.by);
+  endTurn(g);
   return true;
+}
+
+// Кого можно выбрать целью карты k.
+export function targetsFor(g, pid, k) {
+  const t = CARDS[k]?.target;
+  if (!t) return [];
+  return g.players.filter((q) => q.id !== pid && !q.lost && (t === "any" || !q.safe));
 }
 
 // ---------- Действия ----------
@@ -263,219 +407,157 @@ export function act(g, pid, action, payload = {}) {
   if (pi < 0) throw fail("Вы не участвуете в этой партии");
   const p = g.players[pi];
   if (g.phase === "over") throw fail("Партия окончена");
-  if (p.out) throw fail("Ты уже взорвался — смотри, кто победит");
 
-  // «Ни фига!» — в любой момент, пока сыгранная карта не сработала.
+  // «Отмазка» — только цель, пока карта не сработала.
   if (action === "nope") {
-    if (!g.pending) throw fail("Отменять нечего");
-    if (g.pending.by === p.id && g.pending.nopes % 2 === 0) throw fail("Свою же карту отменять незачем");
+    const pd = g.pending;
+    if (!pd || pd.target !== p.id || pd.nopes) throw fail("Отмазываться не от чего");
     const at = p.hand.findIndex((c) => c.k === "nope" && (payload.card == null || c.id === payload.card));
-    if (at < 0) throw fail("У тебя нет «Ни фига!»");
+    if (at < 0) throw fail("У тебя нет «Отмазки»");
     const [card] = p.hand.splice(at, 1);
     g.discard.push(card);
-    g.pending.nopes++;
-    g.pending.at = Date.now();
+    g.pending = null;
     bump(g, { kind: "nope", by: p.id, card: card.id });
-    log(g, `${p.name}: «Ни фига!»${g.pending.nopes > 1 ? ` (уже ${g.pending.nopes}-е)` : ""}`);
+    log(g, `${p.name}: «Отмазка!» — «${cardName(pd.kind)}» не сработала`);
+    settle(g, pd.by);
+    endTurn(g);
     return;
   }
 
-  if (g.phase === "favor") {
-    if (action !== "give") throw fail("Ждём, пока отдадут карту");
-    if (g.favor.from !== p.id) throw fail("Сейчас карту отдаёт другой игрок");
-    const at = p.hand.findIndex((c) => c.id === payload.card);
-    if (at < 0) throw fail("Выбери карту из своей руки");
-    const to = g.players.find((q) => q.id === g.favor.to);
-    const [card] = p.hand.splice(at, 1);
-    to.hand.push(card);
-    bump(g, { kind: "give", by: p.id, to: to.id, card: card.id });
-    log(g, `${p.name} отдаёт карту игроку ${to.name}`);
-    g.favor = null;
-    g.phase = "play";
-    return;
-  }
-
+  if (p.safe) throw fail("Ты уже ушёл на пару — смотри, кто проиграет");
   if (pi !== g.turn) throw fail("Сейчас не твой ход");
-
-  if (g.phase === "defuse") {
-    if (action !== "insert") throw fail("Спрячь Петарду обратно в колоду");
-    const len = g.deck.length;
-    let pos = Number(payload.pos);
-    if (!Number.isInteger(pos) || pos < 0 || pos > len) pos = rnd(len + 1); // «куда-нибудь»
-    g.deck.splice(len - pos, 0, g.defuse.card);
-    g.defuse = null;
-    g.phase = "play";
-    g.peek = null;
-    bump(g, { kind: "insert", by: p.id });
-    log(g, `${p.name} тайком прячет Петарду обратно в колоду`);
-    endOneTurn(g);
-    return;
-  }
-
   if (g.pending) throw fail("Подожди — сыгранная карта ещё не сработала");
 
-  if (action === "draw") {
-    if (!g.deck.length) {
-      log(g, "Колода пуста — ход переходит");
-      endOneTurn(g);
-      return;
-    }
-    const card = g.deck.pop();
-    if (g.peek?.by === p.id) g.peek.ids = g.peek.ids.filter((x) => x !== card.id);
-    if (card.k === "bomb") {
-      const d = p.hand.findIndex((c) => c.k === "defuse");
-      if (d >= 0) {
-        const [water] = p.hand.splice(d, 1);
-        g.discard.push(water);
-        g.phase = "defuse";
-        g.defuse = { by: p.id, card };
-        g.turnAt = Date.now();
-        bump(g, { kind: "defused", by: p.id, card: card.id });
-        log(g, `${p.name} тянет Петарду — и заливает её Ведром воды! Теперь прячет её обратно`);
-        return;
-      }
-      g.discard.push(card);
-      bump(g, { kind: "boom", by: p.id, card: card.id });
-      log(g, `БАБАХ! ${p.name} взрывается на Петарде`);
-      g.discard.push(...p.hand); // карты взорвавшегося уходят в сброс
-      p.hand = [];
-      knockOut(g, p);
-      if (g.phase === "over") return;
-      g.turnsLeft = 1;
-      g.attacked = false;
-      g.peek = null;
-      setTurn(g, nextAlive(g, pi));
-      return;
-    }
-    p.hand.push(card);
-    bump(g, { kind: "draw", by: p.id, card: card.id });
-    log(g, `${p.name} тянет карту`);
-    endOneTurn(g);
-    return;
+  // Время вышло или бот: ход за игрока.
+  if (action === "draw" || action === "auto") {
+    const mv = botAction(g, pid);
+    if (!mv || mv.action === "draw") throw fail("Нечем ходить");
+    return act(g, pid, mv.action, mv.payload);
   }
+  if (action !== "play") throw fail("Неизвестное действие");
 
-  if (action === "play") {
-    const ids = [...new Set(Array.isArray(payload.cards) ? payload.cards : [payload.card])].filter((x) => x != null);
-    const cards = ids.map((id) => p.hand.find((c) => c.id === id));
-    if (!cards.length || cards.some((c) => !c)) throw fail("Выбери карты из своей руки");
-    const kinds = new Set(cards.map((c) => c.k));
-    let kind;
-    if (cards.length === 1) {
-      const k = cards[0].k;
-      if (k === "nope") throw fail("«Ни фига!» играют в ответ на чужую карту");
-      if (k === "defuse") throw fail("Ведро воды сработает само, когда вытянешь Петарду");
-      if (CARDS[k].hamster) throw fail("Один хомяк ничего не делает — нужна пара одинаковых");
-      kind = k;
-    } else if (!CARDS[cards[0].k].hamster) throw fail("Парой и тройкой играют только хомяков. Карту действия сыграй одну");
-    else if (kinds.size === 1 && cards.length === 2) kind = "pair";
-    else if (kinds.size === 1 && cards.length === 3) kind = "triple";
-    else throw fail("Вместе можно сыграть только 2 или 3 одинаковых хомяка");
-    const needsTarget = kind === "favor" || kind === "pair" || kind === "triple";
-    let target = null;
-    if (needsTarget) {
-      target = g.players.find((q) => q.id === payload.target);
-      if (!target || target === p || target.out) throw fail("Выбери соперника");
+  const card = p.hand.find((c) => c.id === (payload.card ?? payload.cards?.[0]));
+  if (!card) throw fail("Выбери карту из своей руки");
+  const k = card.k;
+  if (k === "sock" && !onlySocks(p)) throw fail("Носок играют, только когда больше нечем");
+  let target = null;
+  const options = targetsFor(g, pid, k);
+  if (options.length) {
+    target = options.find((q) => q.id === payload.target);
+    if (!target) throw fail("Выбери игрока");
+  }
+  let give = null;
+  if (CARDS[k].give && target) {
+    const others = p.hand.filter((c) => c !== card);
+    if (others.length) {
+      give = others.find((c) => c.id === payload.give)?.id;
+      if (give == null) throw fail("Выбери, какую карту подкинуть");
     }
-    if (kind === "triple" && !CARDS[payload.named]) throw fail("Назови карту, которую хочешь получить");
-    p.hand = p.hand.filter((c) => !cards.includes(c));
-    g.discard.push(...cards);
-    const cardKind = cards[0].k;
-    g.pending = { kind, cardKind, by: p.id, target: target?.id || null, named: payload.named || null, nopes: 0, at: Date.now() };
-    g.botActs = (g.botActs || 0) + 1;
-    bump(g, { kind: "play", by: p.id, card: cards[cards.length - 1].id, count: cards.length });
-    const what =
-      kind === "pair" ? `пару «${cardName(cardKind)}» против игрока ${target.name}` :
-      kind === "triple" ? `три «${cardName(cardKind)}» — требует у игрока ${target.name} «${cardName(payload.named)}»` :
-      kind === "favor" ? `«Дай-ка» на игрока ${target.name}` : `«${cardName(kind)}»`;
-    log(g, `${p.name} играет ${what}`);
+  }
+  p.hand = p.hand.filter((c) => c !== card);
+  g.discard.push(card);
+  g.botActs = (g.botActs || 0) + 1;
+  bump(g, { kind: "play", by: p.id, card: card.id });
+  log(g, `${p.name} играет «${cardName(k)}»${target ? ` → ${target.name}` : ""}`);
+
+  if (k === "sock") return finish(g, p, `${p.name} роняет Дырявый носок — позор и проигрыш!`);
+
+  const pd = { kind: k, by: p.id, target: target?.id || null, give, nopes: 0, at: Date.now() };
+  // У цели есть время отмазаться — только если она вообще может: держит «Отмазку» или это скрыто (человек).
+  if (target) {
+    g.pending = pd;
     return;
   }
-  throw fail("Неизвестное действие");
+  resolve(g, pd);
+  settle(g, p.id);
+  endTurn(g);
 }
 
 // ---------- Боты ----------
-const VALUE = { defuse: 100, nope: 40, attack: 30, skip: 28, future: 20, shuffle: 18, favor: 16, h1: 5, h2: 5, h3: 5, h4: 5, h5: 5 };
+// Чем выше — тем охотнее бот играет карту (если она полезна прямо сейчас).
+const VALUE = { lady: 60, morning: 55, shower: 50, dump: 45, undies: 44, oops: 40, beer: 38, bags: 10, blind: 20, mom: 30, sleep: 28, walls: 30, draft: 26, keys: 22, pass: 15, door: 12, peek: 14, wash: 5, nope: 3, sock: -100 };
 
-// Хочет ли бот сказать «Ни фига!» на текущую карту.
 export function botWantsNope(g, pid) {
   const p = g.players.find((q) => q.id === pid);
   const pd = g.pending;
-  if (!p || p.out || !pd || !p.hand.some((c) => c.k === "nope")) return false;
-  const againstMe =
-    pd.target === pid || (pd.kind === "attack" && g.players[nextAlive(g, g.turn)]?.id === pid && pd.by !== pid);
-  const myActionNoped = pd.by === pid && pd.nopes % 2 === 1;
-  if (pd.by === pid && pd.nopes % 2 === 0) return false;
-  if (againstMe && pd.nopes % 2 === 0) return Math.random() < 0.7;
-  if (myActionNoped) return Math.random() < 0.5;
-  return false;
+  if (!p || !pd || pd.target !== pid || pd.nopes || !p.hand.some((c) => c.k === "nope")) return false;
+  if (pd.kind === "peek" || pd.kind === "shower") return false; // это не страшно
+  if (pd.kind === "bags") return p.hand.length <= (g.players.find((q) => q.id === pd.by)?.hand.length || 0) + 1 && Math.random() < 0.9;
+  return Math.random() < 0.8;
 }
 
 export function botAction(g, pid) {
   const pi = g.players.findIndex((q) => q.id === pid);
   const p = g.players[pi];
-  if (!p || p.out || g.phase === "over") return null;
-  if (g.phase === "favor") {
-    if (g.favor.from !== pid) return null;
-    const worst = [...p.hand].sort((a, b) => VALUE[a.k] - VALUE[b.k])[0];
-    return { action: "give", payload: { card: worst.id } };
-  }
-  if (pi !== g.turn) return null;
-  if (g.phase === "defuse") {
-    // Прячем поближе к верху — пусть рванёт у следующего.
-    const len = g.deck.length;
-    return { action: "insert", payload: { pos: Math.random() < 0.5 ? Math.min(len, rnd(3)) : rnd(len + 1) } };
-  }
-  if (g.pending) return null;
+  if (!p || !isActive(p) || g.phase !== "play" || pi !== g.turn || g.pending) return null;
+  if (onlySocks(p)) return { action: "play", payload: { card: p.hand[0].id } };
+  const socks = p.hand.filter((c) => c.k === "sock");
+  const opps = active(g).filter((q) => q !== p);
+  const leader = [...opps].sort((a, b) => a.hand.length - b.hand.length)[0]; // ближе всех к выходу
+  const fattest = [...opps].sort((a, b) => b.hand.length - a.hand.length)[0];
+  const lightest = [...opps].sort((a, b) => a.hand.length - b.hand.length)[0];
   const has = (k) => p.hand.find((c) => c.k === k);
-  const acts = g.botActs || 0;
-  const knownTop = g.peek?.by === pid && g.peek.ids.length ? g.deck.find((c) => c.id === g.peek.ids[0]) : null;
-  const hasDefuse = !!has("defuse");
-  const rich = g.players.filter((q) => q !== p && !q.out).sort((a, b) => b.hand.length - a.hand.length)[0];
-  // Сверху Петарда — уходим от неё.
-  if (knownTop?.k === "bomb") {
-    for (const k of ["attack", "skip", "shuffle"]) if (has(k)) return { action: "play", payload: { cards: [has(k).id] } };
+  const play = (k, target, give) => ({ action: "play", payload: { card: has(k).id, ...(target ? { target: target.id } : {}), ...(give ? { give: give.id } : {}) } });
+  // Что подкинуть: носок, если есть, иначе самую ненужную карту.
+  const giveFor = (k) => {
+    const others = p.hand.filter((c) => c !== has(k));
+    return others.find((c) => c.k === "sock") || [...others].sort((a, b) => (VALUE[a.k] ?? 0) - (VALUE[b.k] ?? 0))[0] || null;
+  };
+  const pickTarget = (k) => {
+    const list = targetsFor(g, pid, k);
+    if (!list.length) return null;
+    if (k === "keys") return list.find((q) => q.safe) && Math.random() < 0.6 ? list.find((q) => q.safe) : leader || list[0];
+    if (k === "bags") return lightest;
+    if (k === "shower") return fattest;
+    return leader || list[0];
+  };
+  // Есть носок — избавляемся.
+  if (socks.length) {
+    if (has("wash")) return play("wash");
+    for (const k of ["dump", "undies"]) if (has(k) && opps.length) return play(k, socks.length && Math.random() < 0.7 ? fattest : leader, socks[0]);
+    if (has("bags") && lightest && lightest.hand.length < p.hand.length) return play("bags", lightest);
+    if (has("blind") && opps.length && Math.random() < 0.6) return play("blind", leader);
   }
-  if (acts < 3) {
-    // На нас наехали — отбиваемся.
-    if (g.turnsLeft > 1 && has("attack") && Math.random() < 0.6) return { action: "play", payload: { cards: [has("attack").id] } };
-    // Опасно (мало карт в колоде и нет ведра) — подглядим.
-    if (!knownTop && has("future") && (Math.random() < 0.25 || (!hasDefuse && Math.random() < 0.5)))
-      return { action: "play", payload: { cards: [has("future").id] } };
-    // Пара хомяков — стащим у самого богатого.
-    const counts = {};
-    for (const c of p.hand) if (CARDS[c.k].hamster) (counts[c.k] ||= []).push(c.id);
-    const pair = Object.values(counts).find((l) => l.length >= 2);
-    if (pair && rich?.hand.length && Math.random() < 0.6) return { action: "play", payload: { cards: pair.slice(0, 2), target: rich.id } };
-    if (has("favor") && rich?.hand.length && Math.random() < 0.3) return { action: "play", payload: { cards: [has("favor").id], target: rich.id } };
-    if (!hasDefuse && g.deck.length < 8 && (has("skip") || has("attack")) && Math.random() < 0.5)
-      return { action: "play", payload: { cards: [(has("skip") || has("attack")).id] } };
-  }
-  return { action: "draw" };
+  // Иначе — самая выгодная карта с каплей случайности.
+  const scored = p.hand
+    .filter((c) => c.k !== "sock")
+    .map((c) => {
+      let v = (VALUE[c.k] ?? 0) + Math.random() * 12;
+      if (c.k === "bags" && !(lightest && lightest.hand.length < p.hand.length - 1)) v = -10;
+      if (c.k === "nope" && p.hand.length > 2) v = -5; // «Отмазку» бережём
+      if (c.k === "wash") v = -20;
+      if ((c.k === "beer" || c.k === "oops") && !g.deck.length) v = 0;
+      return { c, v };
+    })
+    .sort((a, b) => b.v - a.v);
+  const k = scored[0].c.k;
+  const target = pickTarget(k);
+  return play(k, target, CARDS[k].give ? giveFor(k) : null);
 }
 
 // ---------- Что видит игрок ----------
 export function view(g, pid) {
   const me = g.players.find((p) => p.id === pid);
   const myTurn = !!me && g.players[g.turn]?.id === pid && g.phase !== "over";
-  const byId = (id) => g.deck.find((c) => c.id === id);
+  const peekOf = g.peek && g.peek.by === pid ? g.players.find((q) => q.id === g.peek.of) : null;
   return {
     phase: g.phase,
     startedAt: g.startedAt,
     turn: g.players[g.turn]?.id,
     turnAt: g.turnAt,
-    turnsLeft: g.turnsLeft,
+    turnsLeft: 1 + (g.extra || 0),
+    dir: g.dir === -1 ? -1 : 1,
     deckCount: g.deck.length,
     discardTop: g.discard[g.discard.length - 1] || null,
     discardCount: g.discard.length,
-    pending: g.pending ? { ...g.pending, deadline: g.pending.at + NOPE_MS } : null,
-    favor: g.favor,
-    defusing: g.defuse ? g.defuse.by : null,
-    peek: g.peek && g.peek.by === pid ? g.peek.ids.map(byId).filter(Boolean) : null,
+    pending: g.pending ? { ...g.pending, give: g.pending.by === pid ? g.pending.give : null, deadline: g.pending.at + NOPE_MS } : null,
+    peek: peekOf ? { of: peekOf.id, cards: peekOf.hand } : null,
     finished: g.finished,
     winner: g.winner,
+    loser: g.loser,
     last: g.last || null,
     log: g.log.slice(-60),
-    players: g.players.map((p) => ({ id: p.id, name: p.name, bot: p.bot, avatar: p.avatar, count: p.hand.length, out: p.out })),
+    players: g.players.map((p) => ({ id: p.id, name: p.name, bot: p.bot, avatar: p.avatar, count: p.hand.length, out: !!(p.safe || p.lost), safe: p.safe || 0, lost: p.lost, skip: p.skip || 0 })),
     hand: me ? me.hand : null,
     myTurn,
   };

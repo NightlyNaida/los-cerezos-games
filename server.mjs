@@ -4,6 +4,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { networkInterfaces } from "node:os";
 import { loadGames, publicGameInfo } from "./games/registry.mjs";
+import { createProfileApi } from "./profile/profile-api.mjs";
 
 const ROOT = fileURLToPath(new URL("./", import.meta.url));
 const PLATFORM_DIR = join(ROOT, "platform");
@@ -106,6 +107,8 @@ export async function createServer({ dataDir = DATA_DIR, publicOrigin = PUBLIC_O
   }
 
   const gamesManifest = games.map(publicGameInfo);
+  // Профиль игрока на всей платформе: аватарка, значки, достижения, друзья (аккаунты — из Слопопопии).
+  const profileApi = await createProfileApi({ dataDir });
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -125,6 +128,9 @@ export async function createServer({ dataDir = DATA_DIR, publicOrigin = PUBLIC_O
 
       // 2. Game API endpoints
       if (pathname.startsWith("/api/")) {
+        if (pathname === "/api/profile" || pathname.startsWith("/api/profile/")) {
+          if (await profileApi(req, res, url)) return;
+        }
         for (const entry of apiHandlers) {
           const matches =
             entry.prefixes.length === 0 ||
@@ -220,6 +226,7 @@ export async function createServer({ dataDir = DATA_DIR, publicOrigin = PUBLIC_O
 
   async function close() {
     await new Promise((resolve) => server.close(resolve));
+    profileApi.close();
     for (const entry of apiHandlers) {
       await entry.handler.close?.();
     }

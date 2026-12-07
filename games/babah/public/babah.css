@@ -1,28 +1,28 @@
-/* «БАБАХ!» — мультяшные хомяки и петарды. */
+/* «Носок судьбы» (бывший «БАБАХ!») — общага, комикс, скотч и тетрадные листки. */
 :root {
-  --bg: #ffe9a8;
-  --bg2: #ffd56b;
-  --ink: #2b1d12;
-  --muted: #7a6450;
-  --panel: #fff8e6;
+  --bg: #ece3fa;
+  --bg2: #cdb8f2;
+  --ink: #22183a;
+  --muted: #6c5f86;
+  --panel: #fbf8ff;
   --line: #2b1d12;
-  --felt: #3e9a5c;
-  --felt2: #2f7f4a;
-  --accent: #e8442e;
-  --accent2: #f08a24;
+  --felt: #3f6fa8;
+  --felt2: #2f5a8c;
+  --accent: #7b4fc9;
+  --accent2: #e5304f;
   --ok: #2fa95a;
   --shadow: 0 4px 0 rgba(43, 29, 18, 0.85);
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #241a14;
-  --bg2: #33251b;
-  --ink: #fff1dc;
-  --muted: #c4a98c;
-  --panel: #33261d;
-  --line: #0f0a06;
-  --felt: #1f5a37;
-  --felt2: #17452a;
+  --bg: #1b1628;
+  --bg2: #2a2140;
+  --ink: #f1ebff;
+  --muted: #a99cc6;
+  --panel: #2a2238;
+  --line: #0b0812;
+  --felt: #23406a;
+  --felt2: #1a3154;
   --shadow: 0 4px 0 rgba(0, 0, 0, 0.75);
   color-scheme: dark;
 }
@@ -191,6 +191,49 @@ input, select {
 }
 .card.xs .back-logo { display: none; }
 .card.empty { background: rgba(0, 0, 0, 0.12); border-style: dashed; box-shadow: none; }
+
+/* ---------- Карты «Носка судьбы»: комиксный фон, название на скотче, текст на тетрадном листке ---------- */
+.card {
+  background:
+    radial-gradient(circle, rgba(0, 0, 0, 0.13) 1px, transparent 1.4px) 0 0 / 7px 7px,
+    repeating-conic-gradient(from 0deg at 50% 40%, rgba(255, 255, 255, 0.16) 0deg 8deg, rgba(255, 255, 255, 0) 8deg 16deg),
+    radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0.2)),
+    var(--cbg);
+}
+.c-title {
+  width: auto; max-width: 94%; margin-top: 0.4em; padding: 0.32em 0.55em 0.26em;
+  background: linear-gradient(180deg, #f6e9bf, #e2cb88); border: 0; color: #1c1210;
+  transform: rotate(-2deg); box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.25);
+  text-transform: uppercase; font-size: 0.72em; line-height: 1.05; letter-spacing: 0.01em; white-space: normal; text-wrap: balance; overflow-wrap: anywhere; text-align: center;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  clip-path: polygon(0 10%, 3% 0, 6% 9%, 9% 0, 91% 0, 94% 9%, 97% 0, 100% 10%, 100% 90%, 97% 100%, 94% 91%, 91% 100%, 9% 100%, 6% 91%, 3% 100%, 0 90%);
+}
+.c-art { margin: -0.1em 0; }
+.c-art .ham-svg { filter: drop-shadow(0 0.06em 0 rgba(28, 18, 16, 0.3)); }
+.c-text {
+  position: relative; align-self: stretch; margin: 0 0.4em 0.45em; padding: 0.28em 0.4em 0.32em 0.95em;
+  background: repeating-linear-gradient(180deg, #fffdf6 0 1.1em, #b5cdea 1.1em calc(1.1em + 1px)) 0 0.25em, #fffdf6;
+  border: 2px solid rgba(28, 18, 16, 0.85); border-radius: 3px; transform: rotate(0.7deg);
+  box-shadow: 0 0.1em 0 rgba(0, 0, 0, 0.25); color: #1c1210; text-align: left; font-size: 0.66em; line-height: 1.1em;
+}
+.c-text::before { content: ""; position: absolute; left: 0.5em; top: 0; bottom: 0; width: 1px; background: #e5483a; opacity: 0.75; }
+.c-joke { display: block; font-weight: 500; opacity: 0.75; }
+.c-adult {
+  position: absolute; top: 2.2em; right: 0.3em; z-index: 1; width: 2.1em; height: 2.1em; border-radius: 50%;
+  background: #e5304f; color: #fff; border: 2px solid #1c1210; font-weight: 900; font-size: 0.62em; line-height: 1.85em; text-align: center;
+  transform: rotate(12deg); box-shadow: 0 0.1em 0 rgba(0, 0, 0, 0.35);
+}
+.card.sm .c-adult, .card.xs .c-adult { display: none; }
+.card.sm .c-title { font-size: 0.85em; }
+.card.back { background: #1a2b55; border-color: #1c1210; }
+.card.back.xs { background: radial-gradient(circle at 50% 50%, #f3cf63 0 18%, transparent 19%), repeating-linear-gradient(45deg, #26407a 0 4px, #1c3164 4px 8px); box-shadow: inset 0 0 0 2px #e9b43c; }
+.k-sock { --cbg: #8e5bd6; } .k-dump { --cbg: #f08a24; } .k-beer { --cbg: #f5b52e; } .k-keys { --cbg: #2bb3a8; }
+.k-sleep { --cbg: #6b8cff; } .k-door { --cbg: #8bc34a; } .k-bags { --cbg: #e8654f; } .k-pass { --cbg: #5ab0ee; }
+.k-peek { --cbg: #7d8ae6; } .k-draft { --cbg: #66c2e0; } .k-nope { --cbg: #e23b6a; color: #1c1210; } .k-wash { --cbg: #3fc1c9; }
+.k-lady { --cbg: #ec4f98; } .k-morning { --cbg: #ffb238; } .k-shower { --cbg: #4fc3e8; } .k-undies { --cbg: #e5483a; }
+.k-blind { --cbg: #ff7aa8; } .k-oops { --cbg: #d958c9; } .k-mom { --cbg: #ff8a3a; } .k-walls { --cbg: #d9774a; }
+.k-nope .c-title { background: linear-gradient(180deg, #f6e9bf, #e2cb88); color: #1c1210; }
+.dir-note { font-weight: 800; font-size: 0.85rem; background: rgba(0, 0, 0, 0.25); padding: 0.15rem 0.6rem; border-radius: 999px; }
 button.card { cursor: pointer; touch-action: manipulation; }
 
 /* ---------- Стол ---------- */

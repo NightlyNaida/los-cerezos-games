@@ -270,7 +270,7 @@ export class Rooms {
         run = () => {
           note(g, `${cur.name}: время на ход вышло, ход сделан автоматически`);
           const move =
-            g.phase === "color" ? botAction(g, cur.id, { canCatch: false }) : { action: g.phase === "drawn" ? "pass" : "draw" };
+            g.phase === "color" ? botAction(g, cur.id, { canCatch: false }) : { action: g.phase === "drawn" ? "pass" : "draw", payload: { all: true } };
           act(g, cur.id, move.action, move.payload);
         };
       }

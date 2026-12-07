@@ -58,7 +58,17 @@ export function avatarSvg(avatar) {
   return `<svg class="tattoo" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ch.svg}</svg>`;
 }
 
+const attr = (s) => String(s).replace(/[&"<>]/g, (c) => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" })[c]);
+
 export function avatarHtml(avatar, cls = "") {
+  // Личная аватарка и значки игрока из профиля платформы (если есть) — см. /platform/profile.mjs.
+  const key = `av:${avatar?.ch}:${avatar?.color}`;
+  const face = globalThis.lcFaces?.[key];
+  const html = face ? `<span class="ava ${cls}"><img src="${attr(face)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block"></span>` : gameAvatarHtml(avatar, cls);
+  return globalThis.lcMedals ? globalThis.lcMedals(key, html) : html;
+}
+
+function gameAvatarHtml(avatar, cls = "") {
   const col = AVATAR_COLORS[avatar?.color] || AVATAR_COLORS[0];
   return `<span class="ava ${cls}" style="--ac:${col.hex}" title="${CHARACTERS[avatar?.ch]?.name || ""}">${avatarSvg(avatar)}</span>`;
 }

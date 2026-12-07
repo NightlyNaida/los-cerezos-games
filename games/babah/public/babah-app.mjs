@@ -1,4 +1,4 @@
-// «БАБАХ!» — интерфейс. С ботами всё считается в браузере, онлайн — на сервере (/api/babah).
+// «Носок судьбы» (бывший «БАБАХ!») — интерфейс. С ботами всё считается в браузере, онлайн — на сервере (/api/babah).
 import {
   newGame, act, botAction, botWantsNope, resolvePending, view, freeAvatar, validAvatar,
   CARDS, AVATARS, AVATAR_COLORS, MAX_PLAYERS, NOPE_MS, cardName,
@@ -6,8 +6,8 @@ import {
 import { CARD_ART, CARD_BACK } from "./babah-art.mjs";
 
 const API = "/api/babah";
-const TITLE = "БАБАХ!";
-const PRACTICE_BOTS = ["Щекастик", "Зёрнышко", "Фитилёк", "Пушок", "Семечка"];
+const TITLE = "Носок судьбы";
+const PRACTICE_BOTS = ["Сёма", "Лёха", "Варя", "Тоха", "Зина"];
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const app = $("#app");
@@ -121,7 +121,7 @@ function hbtn(action, label, icon, title = label) {
 function header(tag = "", exit = "", inGame = false) {
   return `<header class="bar"><div class="bar-in">
     <span data-platform-nav="babah"></span>
-    <button class="brand" data-do="home" title="Главное меню"><span class="mark">🧨</span><span class="brand-text">${TITLE}</span></button>
+    <button class="brand" data-do="home" title="Главное меню"><span class="mark">🧦</span><span class="brand-text">${TITLE}</span></button>
     ${tag ? `<span class="tag">${tag}</span>` : ""}
     <span class="grow"></span>
     ${exit}
@@ -137,19 +137,36 @@ function cardHtml(c, { cls = "", button = false, attrs = "" } = {}) {
   const info = CARDS[c.k];
   const tag = button ? "button" : "div";
   const art = CARD_ART[c.k] || "";
-  return `<${tag} class="card k-${c.k} ${info.hamster ? "hamster" : ""} ${cls}" data-cid="${c.id}" title="${esc(info.name)} — ${esc(info.text)}" ${attrs}>
-    <span class="c-title">${esc(info.name)}</span>
+  return `<${tag} class="card k-${c.k} ${info.adult ? "adult" : ""} ${cls}" data-cid="${c.id}" title="${esc(info.name)} — ${esc(info.text)}" ${attrs}>
+    <span class="c-title">${esc(info.name)}</span>${info.adult ? `<span class="c-adult">18+</span>` : ""}
     <span class="c-art">${art}</span>
-    <span class="c-text">${esc(info.text)}</span>
+    <span class="c-text">${esc(info.text)}${info.joke ? `<i class="c-joke">${esc(info.joke)}</i>` : ""}</span>
   </${tag}>`;
 }
 // У маленьких рубашек (веер соперника) — упрощённый рисунок, у больших — полный.
 const backHtml = (cls = "") => `<div class="card back ${cls}">${/\bxs\b/.test(cls) ? "" : CARD_BACK}</div>`;
+// Своя аватарка из профиля платформы (если есть — выбирать персонажа не нужно).
+const profileFace = () => {
+  try {
+    return localStorage.getItem("msc:profile-avatar");
+  } catch {
+    return null;
+  }
+};
 function avatarHtml(a, cls = "") {
+  // Личная аватарка и значки игрока из профиля платформы (если есть) — см. /platform/profile.mjs.
+  const key = `av:${a?.ch}:${a?.color}`;
+  const face = window.lcFaces?.[key];
+  const html = face ? `<span class="ava ${cls}"><img src="${esc(face)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block"></span>` : gameAvatarHtml(a, cls);
+  return window.lcMedals ? window.lcMedals(key, html) : html;
+}
+
+function gameAvatarHtml(a, cls = "") {
   const col = AVATAR_COLORS[a?.color] || AVATAR_COLORS[0];
   return `<span class="ava ${cls}" style="--ac:${col.hex}">${AVATARS[a?.ch] || AVATARS[0]}</span>`;
 }
 function avatarPicker(sel, taken = []) {
+  if (profileFace()) return `<p class="muted">Вместо персонажа за столом будет ваша аватарка из профиля.</p>`;
   const usedCh = new Set(taken.map((a) => a?.ch));
   const usedCol = new Set(taken.map((a) => a?.color));
   return `<div class="picker">
@@ -184,16 +201,16 @@ function render() {
 function renderHome() {
   closeDialog("result");
   const saved = store.get("practice");
-  const canResume = saved?.g && saved.g.phase !== "over";
-  const demo = [{ id: -1, k: "bomb" }, { id: -2, k: "defuse" }, { id: -3, k: "nope" }, { id: -4, k: "h4" }];
+  const canResume = saved?.g?.v === 2 && saved.g.phase !== "over";
+  const demo = [{ id: -1, k: "sock" }, { id: -2, k: "lady" }, { id: -3, k: "nope" }, { id: -4, k: "dump" }];
   app.innerHTML =
     header() +
     `<main class="home">
       <section class="hero">
         <div class="hero-text">
           <h1>${TITLE}</h1>
-          <p>Хомяки-подрывники и колода с Петардами. Тяни карты по очереди — вытянул Петарду без Ведра воды, и <b>БАБАХ</b>, ты выбыл.
-          Наезжай, смывайся, подглядывай и говори «Ни фига!». Последний целый хомяк побеждает. 2–6 игроков.</p>
+          <p>Утро в общаге, все собираются на пару. Каждый ход — одна карта: подкидывай соседям хлам, отправляй их за пивом и отмазывайся.
+          Скинул все карты — ушёл на пару. Кто уронит <b>Дырявый носок</b> или останется в общаге последним — проиграл. 2–6 игроков, 18+.</p>
         </div>
         <div class="hero-cards">${demo.map((c, i) => `<div class="hc" style="--i:${i}">${cardHtml(c)}</div>`).join("")}</div>
       </section>
@@ -279,6 +296,9 @@ function renderLobby(d) {
     </main>`;
 }
 
+// Пришли личные аватарки игроков из профиля платформы — перерисовать.
+addEventListener("lc:faces", () => render());
+
 function practiceCtx() {
   return { G: view(S.practice.g, "me"), you: "me", host: "me", online: false, key: "practice", tag: "С ботами", wins: S.practice.wins || {} };
 }
@@ -292,21 +312,14 @@ function seatOrder(G, you) {
 
 // Что выбрано в руке и что этим можно сыграть.
 function selectionKind(G) {
-  const cards = S.sel.map((id) => G.hand.find((c) => c.id === id)).filter(Boolean);
-  if (!cards.length) return null;
-  const kinds = new Set(cards.map((c) => c.k));
-  if (cards.length === 1) {
-    const k = cards[0].k;
-    if (k === "nope" || k === "defuse" || CARDS[k].hamster) return { bad: true, k };
-    return { kind: k, needsTarget: k === "favor" };
-  }
-  if (!CARDS[cards[0].k].hamster) return { bad: true };
-  if (kinds.size === 1 && cards.length === 2) return { kind: "pair", needsTarget: true };
-  if (kinds.size === 1 && cards.length === 3) return { kind: "triple", needsTarget: true };
-  return { bad: true };
+  const c = G.hand.find((x) => x.id === S.sel[0]);
+  if (!c) return null;
+  if (c.k === "sock" && !G.hand.every((x) => x.k === "sock")) return { bad: true, k: c.k };
+  return { kind: c.k, needsTarget: !!CARDS[c.k].target };
 }
 
 function renderTable(ctx) {
+  window.dispatchEvent(new CustomEvent("lc:game", { detail: { game: "babah", key: ctx.key, you: ctx.you, view: ctx.G } })); // достижения и аватарки платформы
   const { G, you } = ctx;
   const me = G.players.find((p) => p.id === you);
   const current = G.players.find((p) => p.id === G.turn);
@@ -331,17 +344,17 @@ function renderTable(ctx) {
     chime();
   }
   S.wasMyTurn = myTurn;
-  document.title = myTurn ? `🧨 Ваш ход! · ${TITLE}` : TITLE;
+  document.title = myTurn ? `🧦 Ваш ход! · ${TITLE}` : TITLE;
   const turnAge = myTurn ? Date.now() - S.turnStart : null;
   const fx = turnAge != null && turnAge < 3000 ? `style="animation-delay:-${turnAge}ms"` : "";
 
   const opps = seatOrder(G, you).filter((p) => p.id !== you);
   const seatHtml = (p) => {
     const n = Math.min(p.count, 10);
-    const aimable = S.aiming && !p.out;
+    const aimable = S.aiming && !p.lost && (S.aimAny || !p.safe);
     return `<div class="seat ${p.id === G.turn && !over ? "turn" : ""} ${p.out && p.id !== G.winner ? "is-out" : ""} ${p.id === G.winner ? "winner" : ""} ${aimable ? "aim" : ""}" data-seat="${p.id}" ${aimable ? `data-do="aim" data-id="${p.id}"` : ""}>
       <div class="seat-head">${avatarHtml(p.avatar)}
-        <div class="seat-name"><b>${esc(p.name)}</b><small>${p.out ? (p.id === G.winner ? "🏆 победитель" : "💥 взорвался") : cardsWord(p.count)}</small></div>
+        <div class="seat-name"><b>${esc(p.name)}</b><small>${p.lost ? "🧦 проиграл" : p.safe ? "🎓 ушёл на пару" : cardsWord(p.count)}${p.skip && !p.out ? " · 😴 пропустит ход" : ""}</small></div>
         ${p.id === G.turn && G.turnsLeft > 1 && !over ? `<span class="turns" title="Ходов подряд">×${G.turnsLeft}</span>` : ""}
       </div>
       <div class="fan">${p.out ? "" : Array.from({ length: n }, () => backHtml("xs")).join("")}${p.count > n ? `<span class="more">+${p.count - n}</span>` : ""}</div>
@@ -352,46 +365,36 @@ function renderTable(ctx) {
   // Подсказка
   let prompt;
   const pd = G.pending;
+  const tgtName = pd ? esc(G.players.find((p) => p.id === pd.target)?.name) : "";
   if (over) prompt = "Партия окончена";
   else if (!me) prompt = `Ходит ${esc(current?.name)}`;
-  else if (me.out && me.id !== G.winner) prompt = "Ты взорвался 💥 — смотри, кто победит";
-  else if (giving) prompt = `Отдай карту игроку ${esc(G.players.find((p) => p.id === G.favor.to)?.name)} — нажми на неё`;
-  else if (G.phase === "favor") prompt = `${esc(G.players.find((p) => p.id === G.favor.from)?.name)} выбирает, какую карту отдать…`;
-  else if (G.phase === "defuse") prompt = myTurn ? "Спрячь Петарду обратно в колоду" : `${esc(current?.name)} прячет Петарду обратно в колоду…`;
-  else if (pd) prompt = pd.by === you ? (pd.nopes % 2 ? "Твою карту отменили — можно ответить «Ни фига!»" : "Ждём — вдруг скажут «Ни фига!»") : "Можно ответить «Ни фига!»";
-  else if (!myTurn) prompt = `Ходит ${esc(current?.name)}${G.turnsLeft > 1 ? ` (ходов подряд: ${G.turnsLeft})` : ""}…`;
-  else if (S.aiming) prompt = "Выбери соперника — нажми на него";
-  else if (S.sel.length === 1) {
-    const k = selKind?.k;
-    prompt = !selKind?.bad ? "Нажми на карту ещё раз — и она сыграет"
-      : CARDS[k]?.hamster ? "Хомяки ходят парой или тройкой — выбери ещё такого же"
-      : k === "defuse" ? "Ведро воды сработает само, когда вытянешь Петарду"
-      : "«Ни фига!» кидают в ответ на чужую карту";
-  } else if (selKind?.bad) prompt = "Так сыграть нельзя: нужна карта действия или 2–3 одинаковые";
-  else if (S.sel.length) prompt = "Нажми «Сыграть» — или добавь ещё одну такую же";
-  else prompt = `Сыграй карты или тяни из колоды${G.turnsLeft > 1 ? ` — у тебя ходов подряд: ${G.turnsLeft}` : ""}`;
+  else if (me.safe) prompt = "Ты ушёл на пару 🎓 — смотри, кто останется с носком";
+  else if (pd) prompt = pd.target === you ? (G.hand?.some((c) => c.k === "nope") ? "Это против тебя! Есть «Отмазка» — жми скорее" : "Это против тебя… отмазаться нечем") : `Ждём — вдруг ${tgtName} отмажется`;
+  else if (!myTurn) prompt = `Ходит ${esc(current?.name)}…`;
+  else if (S.aiming) prompt = S.aimAny ? "Выбери игрока — можно и того, кто уже ушёл" : "Выбери игрока — нажми на него";
+  else if (G.hand?.every((c) => c.k === "sock")) prompt = "Остались одни носки… Придётся ронять 🧦";
+  else if (S.sel.length === 1) prompt = selKind?.bad ? "Носок играют, только когда больше нечем" : "Нажми на карту ещё раз — и она сыграет";
+  else prompt = `Твой ход: сыграй одну карту${G.turnsLeft > 1 ? ` (подряд ещё: ${G.turnsLeft})` : ""}`;
 
-  // Сыгранная карта, на которую можно ответить «Ни фига!»
+  // Сыгранная карта, на которую цель может ответить «Отмазкой»
   let pendingHtml = "";
   if (pd) {
     const left = Math.max(0, pd.deadline - (Date.now() + S.skew));
     const by = G.players.find((p) => p.id === pd.by);
     const tgt = G.players.find((p) => p.id === pd.target);
-    const what =
-      pd.kind === "pair" ? `пару «${cardName(pd.cardKind)}» → ${esc(tgt?.name)}` :
-      pd.kind === "triple" ? `три «${cardName(pd.cardKind)}» → ${esc(tgt?.name)}: «${cardName(pd.named)}»` :
-      pd.kind === "favor" ? `«Дай-ка» → ${esc(tgt?.name)}` : `«${cardName(pd.kind)}»`;
-    // Своей карте «Ни фига!» не нужно — только если её отменили, можно вернуть в силу.
-    const myNope = me && !me.out && G.hand?.some((c) => c.k === "nope") && !(pd.by === you && pd.nopes % 2 === 0);
+    const what = tgt ? `«${cardName(pd.kind)}» → ${esc(tgt.name)}` : `«${cardName(pd.kind)}»`;
+    // Отмазаться может только тот, против кого карта.
+    const myNope = me && pd.target === you && G.hand?.some((c) => c.k === "nope");
     pendingHtml = `<div class="pending ${pd.nopes % 2 ? "noped" : ""}">
-      <div><b>${esc(by?.name)}</b> играет ${what}${pd.nopes ? ` · «Ни фига!» ×${pd.nopes} — ${pd.nopes % 2 ? "отменяется" : "снова в силе"}` : ""}</div>
+      <div><b>${esc(by?.name)}</b> играет ${what}</div>
       <div class="pbar"><i style="animation-duration:${left}ms;--from:${(left / NOPE_MS).toFixed(3)}"></i></div>
-      ${myNope ? `<button class="btn nope-btn" data-do="nope">✋ Ни фига!</button>` : ""}
+      ${myNope ? `<button class="btn nope-btn" data-do="nope">🙅 Отмазка!</button>` : ""}
     </div>`;
   }
   const peekHtml = G.peek
-    ? `<div class="peek"><span>👀 Сверху колоды:</span>${G.peek.length ? G.peek.map((c, i) => `<div class="pk"><small>${i + 1}</small>${cardHtml(c, { cls: "sm" })}</div>`).join("") : "<em>ничего</em>"}</div>`
+    ? `<div class="peek"><span>👀 Карты игрока ${esc(G.players.find((p) => p.id === G.peek.of)?.name)}:</span>${G.peek.cards.length ? G.peek.cards.map((c, i) => cardHtml({ ...c, id: -100 - i }, { cls: "sm" })).join("") : "<em>пусто</em>"}</div>`
     : "";
+  const dirHtml = G.dir === -1 && !over ? `<span class="dir-note">↺ ходы идут в обратную сторону</span>` : "";
 
   const hand = me && G.hand ? [...G.hand].sort((a, b) => order(a.k) - order(b.k)) : [];
   let actions = "";
@@ -405,11 +408,11 @@ function renderTable(ctx) {
     `<main class="table">
       <section class="opps">${opps.map(seatHtml).join("")}</section>
       <section class="center">
-        <button class="pile deck" data-do="draw" ${canPlay ? "" : "disabled"} title="Колода — нажми, чтобы тянуть">
+        <button class="pile deck" disabled title="Колода — из неё тянут, только если заставили">
           ${G.deckCount ? backHtml("lg") : `<div class="card lg empty"></div>`}<span class="cnt">${G.deckCount}</span>
           <span class="pile-label">Колода</span>
         </button>
-        <div class="mid">${pendingHtml}${peekHtml}${pd ? "" : `<span class="event">${esc(G.log[G.log.length - 1]?.text || "")}</span>`}</div>
+        <div class="mid">${dirHtml}${pendingHtml}${peekHtml}${pd ? "" : `<span class="event">${esc(G.log[G.log.length - 1]?.text || "")}</span>`}</div>
         <div class="pile discard">${G.discardTop ? cardHtml(G.discardTop, { cls: "lg" }) : `<div class="card lg empty"></div>`}<span class="cnt">${G.discardCount}</span><span class="pile-label">Сброс</span></div>
       </section>
       ${
@@ -437,14 +440,6 @@ function renderTable(ctx) {
     const list = dlg.querySelector(".history");
     if (list) list.innerHTML = historyItems(G);
   }
-  // Вытянул Петарду и потушил — выбрать, куда её спрятать.
-  if (myTurn && G.phase === "defuse") {
-    const k = `${ctx.key}:${G.last?.n}`;
-    if (S.defuseAsked !== k) {
-      S.defuseAsked = k;
-      setTimeout(() => askDefuse(G.deckCount), 900);
-    }
-  } else if (dlg.open && dlg.dataset.kind === "defuse") closeDialog("defuse");
   if (over) {
     const key = `${ctx.key}:${G.startedAt}`;
     if (S.resultShown !== key) {
@@ -454,7 +449,7 @@ function renderTable(ctx) {
   } else closeDialog("result");
 }
 
-const ORDER = ["defuse", "nope", "attack", "skip", "favor", "shuffle", "future", "h1", "h2", "h3", "h4", "h5", "bomb"];
+const ORDER = ["nope", "dump", "undies", "beer", "oops", "keys", "sleep", "mom", "door", "bags", "blind", "shower", "lady", "morning", "pass", "draft", "walls", "peek", "wash", "sock"];
 const order = (k) => ORDER.indexOf(k);
 
 // ---------- Полёт карт и эффекты ----------
@@ -504,11 +499,8 @@ function animateMove(mv, old, you, G) {
   const deckEl = $("#app .deck .card");
   if (mv.kind === "boom") boomFx(G.players.find((p) => p.id === mv.by)?.name);
   if (mv.kind === "defused") splashFx();
-  if (mv.kind === "nope") stampFx("НИ ФИГА!");
-  if (mv.kind === "noped") stampFx("ОТМЕНА");
+  if (mv.kind === "nope") stampFx("ОТМАЗКА!");
   if (mv.kind === "boom") {
-    // Петарда летит из колоды на сброс лицом вверх.
-    flyGhost(cardHtml({ id: -9, k: "bomb" }, { cls: "lg" }), old.deck, $("#app .discard .card")?.getBoundingClientRect());
     return;
   }
   if (mv.card == null) {
@@ -532,7 +524,7 @@ function animateMove(mv, old, you, G) {
 }
 function boomFx(name) {
   noise("boom");
-  fxLayer.innerHTML = `<div class="boom"><span>БАБАХ!</span><small>${esc(name || "")} взрывается 💥</small></div>`;
+  fxLayer.innerHTML = `<div class="boom"><span>ПОЗОР!</span><small>${esc(name || "")} остаётся с дырявым носком 🧦</small></div>`;
   document.body.classList.add("shake");
   setTimeout(() => {
     document.body.classList.remove("shake");
@@ -586,32 +578,14 @@ dlg.addEventListener("click", (e) => {
   r(b.dataset.pick);
 });
 
-async function askDefuse(len) {
-  const opts = [
-    ["0", "Наверх — следующий вытянет её сразу"],
-    ["1", "Второй сверху"],
-    ["2", "Третьей сверху"],
-    ["4", "Пятой сверху"],
-    [String(Math.floor(len / 2)), "В середину"],
-    [String(len), "На самое дно"],
-    ["-1", "Куда попало (случайно)"],
-  ].filter(([v], i, a) => Number(v) <= len && a.findIndex(([w]) => w === v) === i);
-  const pos = await ask(
-    "defuse",
-    `<h2>💦 Потушил! Куда спрятать Петарду?</h2>
-    <p class="muted">Никто, кроме тебя, не узнает, куда. В колоде ${cardsWord(len)}.</p>
-    <div class="defuse-opts">${opts.map(([v, t]) => `<button class="btn ${v === "0" ? "primary" : ""}" data-pick="${v}">${t}</button>`).join("")}</div>`,
-  );
-  doAction("insert", { pos: pos == null ? -1 : Number(pos) });
-}
-
-async function askNamed() {
-  const kinds = Object.keys(CARDS).filter((k) => k !== "bomb");
+// «Не моё!» и «Чужие трусы»: какую свою карту подкинуть цели.
+async function askGive(hand, skipId) {
+  const list = hand.filter((c) => c.id !== skipId);
   return ask(
-    "named",
-    `<h2>Какую карту потребовать?</h2>
-    <p class="muted">Если она у соперника есть — он отдаст её тебе.</p>
-    <div class="named">${kinds.map((k) => `<button class="nm" data-pick="${k}"><span class="nm-art">${CARD_ART[k]}</span>${esc(CARDS[k].name)}</button>`).join("")}</div>
+    "give",
+    `<h2>Какую карту подкинуть?</h2>
+    <p class="muted">Подкинь то, что не жалко. Дырявый носок — самое то.</p>
+    <div class="named">${list.map((c) => `<button class="nm" data-pick="${c.id}"><span class="nm-art">${CARD_ART[c.k]}</span>${esc(CARDS[c.k].name)}</button>`).join("")}</div>
     <button class="btn small" data-do="closeDialog">Отмена</button>`,
   );
 }
@@ -619,7 +593,7 @@ async function askNamed() {
 function historyItems(G) {
   return [...G.log]
     .reverse()
-    .map((l) => `<li class="${/БАБАХ/.test(l.text) ? "boom" : /Ведром|Ни фига|отменена/.test(l.text) ? "nope" : ""}">${esc(l.text)}</li>`)
+    .map((l) => `<li class="${/проигр|Позор|позор/.test(l.text) ? "boom" : /Отмазка|уходит на пару/.test(l.text) ? "nope" : ""}">${esc(l.text)}</li>`)
     .join("");
 }
 function showHistory() {
@@ -631,7 +605,7 @@ function showSettings() {
   openDialog(
     "settings",
     `<h2>Настройки</h2>
-    <label class="check"><input type="checkbox" id="setSound" ${settings.sound ? "checked" : ""} /><span><b>Звуки</b><br><small class="muted">Сигнал твоего хода, взрывы, «пшшш» и «Ни фига!».</small></span></label>
+    <label class="check"><input type="checkbox" id="setSound" ${settings.sound ? "checked" : ""} /><span><b>Звуки</b><br><small class="muted">Сигнал твоего хода, «Отмазки» и позорный проигрыш.</small></span></label>
     <div class="dialog-actions"><button class="btn primary" data-do="closeDialog">Готово</button></div>`,
   );
 }
@@ -639,22 +613,18 @@ function showRules() {
   const row = (k) => `<li><span class="rule-art">${CARD_ART[k]}</span><span><b>${CARDS[k].name}</b> — ${CARDS[k].text}</span></li>`;
   openDialog(
     "rules",
-    `<h2>Правила «БАБАХ!»</h2>
+    `<h2>Правила «Носка судьбы»</h2>
     <div class="rules">
-      <p><b>Цель.</b> Не взорваться. Последний оставшийся хомяк побеждает. Играют 2–6 человек.</p>
-      <p><b>Раздача.</b> Каждому 7 карт и Ведро воды. В колоду замешаны Петарды — на одну меньше, чем игроков.</p>
-      <p><b>Ход.</b> Сыграй сколько хочешь карт (или ни одной), а потом <b>нажми на колоду и тяни карту</b> — это конец хода.
-      Вытянул Петарду: есть Ведро воды — тушишь и тайком прячешь Петарду обратно в колоду куда хочешь; нет — БАБАХ, ты выбыл.</p>
-      <p><b>«Ни фига!»</b> После любой сыгранной карты у всех есть ${NOPE_MS / 1000} секунды, чтобы ответить «Ни фига!» и отменить её.
-      На «Ни фига!» тоже можно ответить «Ни фига!» — тогда карта снова в силе. Петарду и Ведро отменить нельзя.</p>
-      <p><b>Наезд.</b> Не тянешь, а следующий ходит дважды. Если на тебя наехали и ты отвечаешь Наездом — твои ходы сгорают, а следующий ходит дважды (ходы не копятся).</p>
-      <p><b>Когда кончается ход.</b> Только когда тянешь карту, или играешь «Смыться» / «Наезд». Остальные карты играются внутри хода.</p>
-      <ul>${["defuse", "attack", "skip", "favor", "shuffle", "future", "nope"].map(row).join("")}</ul>
-      <p><b>Хомяки</b> (обжора, качок, соня, ниндзя, диджей) поодиночке ничего не делают.
-      <b>Два одинаковых</b> — вытащи случайную карту у соперника. <b>Три одинаковых</b> — назови карту, и если она у соперника есть, он её отдаёт.
-      Парой и тройкой играют только хомяков, карты действий — по одной.</p>
-      <ul>${["h1", "h2", "h3", "h4", "h5"].map((k) => `<li><span class="rule-art">${CARD_ART[k]}</span><span><b>${CARDS[k].name}</b></span></li>`).join("")}</ul>
-      <p class="muted">Как ходить: нажми на карту, чтобы выбрать, и нажми ещё раз (или дважды) — она сыграет. Пару и тройку хомяков выбери и нажми «Сыграть пару/тройку». Если нужна цель — нажми на соперника.</p>
+      <p><b>Суть.</b> Утро в общаге, все собираются на пару. Скинь все карты — и ты ушёл. Проигрывает тот, кто уронил Дырявый носок или остался в общаге последним. Победителей нет — есть один опозоренный. 2–6 игроков.</p>
+      <p><b>Раздача.</b> Каждому по 5 карт (вшестером — по 4). Первым ходит тот, кому достался лишний Дырявый носок; в следующей партии — тот, кто проиграл.</p>
+      <p><b>Ход.</b> Сыграй <b>ровно одну</b> карту и сделай, что на ней написано. Из колоды тянешь, только если тебя заставили. Колоду не перемешивают: кончилась — значит, кончилась. Если карту выполнить нельзя, она просто уходит в сброс.</p>
+      <p><b>Дырявый носок</b> можно сыграть, только когда в руке одни носки. Сыграл — проиграл.</p>
+      <p><b>Ушёл на пару.</b> Нет карт — ты в безопасности: тебя пропускают, и на тебя нельзя сыграть ничего, кроме «Ты забыл ключи!».</p>
+      <p><b>«Отмазка».</b> Сыграли карту против тебя — у тебя ${NOPE_MS / 1000} секунды, чтобы отменить её «Отмазкой».</p>
+      <ul>${["sock", "nope", "dump", "beer", "keys", "sleep", "door", "bags", "pass", "peek", "draft", "wash"].map(row).join("")}</ul>
+      <p><b>18+</b> — карты для взрослой компании:</p>
+      <ul>${["lady", "morning", "shower", "undies", "blind", "oops", "mom", "walls"].map(row).join("")}</ul>
+      <p class="muted">Как ходить: нажми на карту, чтобы выбрать, и нажми ещё раз — она сыграет. Если нужна цель — нажми на игрока.</p>
     </div>
     <div class="dialog-actions"><button class="btn primary" data-do="closeDialog">Понятно</button></div>`,
   );
@@ -662,18 +632,17 @@ function showRules() {
 function showResult(ctx) {
   const { G } = ctx;
   if (G.phase !== "over") return;
-  const winner = G.players.find((p) => p.id === G.winner);
   const rows = G.finished
     .map((id, i) => {
       const p = G.players.find((q) => q.id === id);
-      return `<li class="${id === G.winner ? "win" : ""}">${avatarHtml(p.avatar, "sm")}<span class="grow">${esc(p.name)}${id === ctx.you ? " (вы)" : ""}</span><b>${i === 0 ? "🏆 победа" : `${i + 1}-е место 💥`}</b>${ctx.wins[id] ? `<small>🏆×${ctx.wins[id]}</small>` : ""}</li>`;
+      return `<li class="${id === G.winner ? "win" : ""}">${avatarHtml(p.avatar, "sm")}<span class="grow">${esc(p.name)}${id === ctx.you ? " (вы)" : ""}</span><b>${id === G.loser ? "🧦 проиграл" : i === 0 ? "🎓 первым ушёл" : `${i + 1}-е место`}</b>${ctx.wins[id] ? `<small>🏆×${ctx.wins[id]}</small>` : ""}</li>`;
     })
     .join("");
   let buttons;
   if (!ctx.online) buttons = `<button class="btn primary" data-do="practiceAgain">Ещё партия</button><button class="btn" data-do="home">В меню</button>`;
   else if (ctx.you === ctx.host) buttons = `<button class="btn primary" data-do="again">Ещё партия</button><button class="btn" data-do="toLobby">В комнату</button>`;
   else buttons = `<p class="muted">Ждём, пока хозяин начнёт новую партию…</p>`;
-  openDialog("result", `<h2>🏆 ${esc(winner?.name)} — последний целый хомяк!</h2><ol class="finish">${rows}</ol><div class="dialog-actions">${buttons}</div>`);
+  openDialog("result", `<h2>🧦 ${esc(G.players.find((p) => p.id === G.loser)?.name)} остаётся с дырявым носком!</h2><ol class="finish">${rows}</ol><div class="dialog-actions">${buttons}</div>`);
 }
 let toastTimer;
 function toast(msg) {
@@ -702,7 +671,7 @@ function startPractice(bots, again = false) {
     });
   }
   const dealer = prev ? (prev.dealer || 0) + 1 : 0;
-  S.practice = { g: newGame(seats, { dealer }), bots, dealer, wins: prev?.wins || {} };
+  S.practice = { g: newGame(seats, { dealer, loser: prev?.g.loser }), bots, dealer, wins: prev?.wins || {} };
   S.prevKey = null;
   S.resultShown = null;
   openPractice();
@@ -735,7 +704,7 @@ function tickBots() {
   const g = S.practice.g;
   if (g.phase === "over") return;
   if (g.pending) {
-    // Боты решают, сказать ли «Ни фига!»; иначе карта срабатывает, когда истечёт окно.
+    // Бот-цель решает, отмазаться ли; иначе карта срабатывает, когда истечёт окно.
     const noper = g.players.find((p) => p.bot && !p.out && botWantsNope(g, p.id));
     const wait = noper ? 1100 : Math.max(50, g.pending.at + NOPE_MS - Date.now());
     botTimer = setTimeout(() => {
@@ -825,7 +794,7 @@ async function poll() {
     }
     if (++pollFails === 3) toast("Нет связи с сервером, пробуем ещё…");
   }
-  // Пока идёт окно «Ни фига!» — опрашиваем чаще.
+  // Пока идёт окно «Отмазки» — опрашиваем чаще.
   const fast = S.data?.game?.pending ? 500 : 1000;
   if (S.screen === "online") pollTimer = setTimeout(poll, document.hidden ? 4000 : fast);
 }
@@ -915,26 +884,18 @@ function onHandCard(el) {
   const id = Number(el.dataset.cid);
   const c = G.hand?.find((x) => x.id === id);
   if (!c) return;
-  if (G.phase === "favor" && G.favor?.from === you) return doAction("give", { card: id });
-  // «Ни фига!» можно бросить кликом по карте, пока идёт окно ответа.
-  if (G.pending && c.k === "nope" && !(G.pending.by === you && G.pending.nopes % 2 === 0)) return doAction("nope", { card: id });
+  // «Отмазку» можно бросить кликом по карте, пока карта против тебя не сработала.
+  if (G.pending && c.k === "nope" && G.pending.target === you) return doAction("nope", { card: id });
   if (G.turn !== you || G.phase !== "play") return toast("Сейчас не ваш ход");
   if (G.pending) return toast("Подождите — сыгранная карта ещё не сработала");
   S.aiming = false;
-  // Повторное нажатие на единственную выбранную карту (или двойной клик) — сыграть её.
-  if (S.sel.length === 1 && S.sel[0] === id) {
+  // Повторное нажатие на выбранную карту (или двойной клик) — сыграть её.
+  if (S.sel[0] === id) {
     const k = selectionKind(G);
     if (k && !k.bad) return playSelected();
-    if (CARDS[c.k].hamster) return toast("Хомяков разыгрывают парой или тройкой — выбери ещё таких же");
-    if (c.k === "defuse") return toast("Ведро воды сыграется само, когда вытянешь Петарду");
-    if (c.k === "nope") return toast("«Ни фига!» кидают в ответ на чужую карту");
+    toast("Носок играют, только когда больше нечем");
   }
-  if (S.sel.includes(id)) S.sel = S.sel.filter((x) => x !== id);
-  else {
-    const first = G.hand.find((x) => x.id === S.sel[0]);
-    // Одинаковые копятся в выборе (пара, тройка), другая карта — начинает выбор заново.
-    S.sel = first && first.k === c.k && CARDS[c.k].hamster && S.sel.length < 3 ? [...S.sel, id] : [id];
-  }
+  S.sel = S.sel[0] === id ? [] : [id];
   render();
 }
 
@@ -945,17 +906,19 @@ async function playSelected(target = null) {
   if (!kind || kind.bad) return toast("Так сыграть нельзя");
   if (kind.needsTarget && !target) {
     S.aiming = true;
+    S.aimAny = CARDS[kind.kind].target === "any";
     return render();
   }
-  let named = null;
-  if (kind.kind === "triple") {
-    named = await askNamed();
-    if (!named) return;
+  const card = S.sel[0];
+  let give = null;
+  if (CARDS[kind.kind].give && ctx.G.hand.length > 1) {
+    give = await askGive(ctx.G.hand, card);
+    if (give == null) return;
+    give = Number(give);
   }
-  const cards = [...S.sel];
   S.sel = [];
   S.aiming = false;
-  doAction("play", { cards, target, named });
+  doAction("play", { card, target, give });
 }
 
 function setAvatar(patch) {

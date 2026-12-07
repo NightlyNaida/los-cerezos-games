@@ -179,7 +179,7 @@ export class Rooms {
         return { left: true };
       default:
         if (!room.game) throw bad("Игра ещё не началась", 409);
-        if (!["reveal", "ready", "vote", "special"].includes(action)) throw bad("Неизвестное действие");
+        if (!["reveal", "ready", "pass", "vote", "special"].includes(action)) throw bad("Неизвестное действие");
         act(room.game, seat.id, action, body, now);
     }
     this.changed(room, now);

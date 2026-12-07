@@ -74,16 +74,17 @@ function cardTitle(f) {
   return WILDS.has(f.k) ? KIND_NAMES[f.k] : `${KIND_NAMES[f.k]}, ${COLOR_NAMES[f.c]}`;
 }
 
+// Картинка карты (пиксель-арт): cards/day-red-5.png, cards/night-wild-wildcolor.png и т. п.
+const cardFile = (f, side) => `cards/${side}-${f.c || "wild"}-${f.k === "num" ? f.n : f.k}.png`;
 function cardHtml(f, side, { id = null, ok = false, cls = "", button = false, badge = "" } = {}) {
-  const art = faceArt(f, side);
   const tag = button ? "button" : "div";
   const attrs = [
-    `class="fc ${side} c-${f.c || "wild"} k-${f.k} ${ok ? "ok" : ""} ${cls}"`,
+    `class="fc img ${side} c-${f.c || "wild"} k-${f.k} ${ok ? "ok" : ""} ${cls}"`,
     id != null ? `data-card="${id}"` : "",
     `title="${esc(cardTitle(f))}"`,
     button ? `aria-label="${esc(cardTitle(f))}"` : "",
   ].join(" ");
-  return `<${tag} ${attrs}><span class="cn tl">${art.small}</span><span class="well">${art.big}</span><span class="cn br">${art.small}</span>${badge}</${tag}>`;
+  return `<${tag} ${attrs}><img class="card-img" src="${cardFile(f, side)}" alt="" draggable="false" />${badge}</${tag}>`;
 }
 
 // Сортировка руки: по цвету (внутри — по значению) или по значению (внутри — по цвету).
@@ -98,13 +99,13 @@ function sortHand(hand, side, mode) {
 }
 
 // Настройки игрока (хранятся в браузере).
-const settings = { hints: true, sort: "color", sound: true, music: true, ...(store.get("settings") || {}) };
+const settings = { hints: true, sort: "color", sound: true, musicVolume: 0, ...(store.get("settings") || {}) };
 
 // Фоновая музыка (sounds/music.mp3): начинается вместе с партией, играет по кругу, в меню затихает.
 let music = null;
 function updateMusic() {
   const inGame = S.screen === "practice" || (S.screen === "online" && !!S.data?.game);
-  if (!inGame || !settings.music) {
+  if (!inGame || !(settings.musicVolume > 0)) {
     if (music && !music.paused) music.pause();
     return;
   }
@@ -112,8 +113,8 @@ function updateMusic() {
     if (!music) {
       music = new Audio("sounds/music.mp3");
       music.loop = true;
-      music.volume = 0.35;
     }
+    music.volume = Math.min(1, settings.musicVolume / 100);
     if (music.paused) music.play().catch(() => {}); // браузер может не дать играть до первого клика — тогда начнётся после него
   } catch {}
 }
@@ -157,12 +158,29 @@ function saveSettings() {
   store.set("settings", settings);
 }
 
+// Своя аватарка из профиля платформы (если есть — выбирать персонажа не нужно).
+const profileFace = () => {
+  try {
+    return localStorage.getItem("msc:profile-avatar");
+  } catch {
+    return null;
+  }
+};
 function avatarHtml(a, cls = "") {
+  // Личная аватарка и значки игрока из профиля платформы (если есть) — см. /platform/profile.mjs.
+  const key = `av:${a?.ch}:${a?.color}`;
+  const face = window.lcFaces?.[key];
+  const html = face ? `<span class="ava ${cls}"><img src="${esc(face)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block"></span>` : gameAvatarHtml(a, cls);
+  return window.lcMedals ? window.lcMedals(key, html) : html;
+}
+
+function gameAvatarHtml(a, cls = "") {
   const col = AVATAR_COLORS[a?.color] || AVATAR_COLORS[0];
   return `<span class="ava ${cls}" style="--ac:${col.hex}">${avatarSvg(a)}</span>`;
 }
 
 function avatarPicker(sel, taken = []) {
+  if (profileFace()) return `<p class="muted">Вместо персонажа за столом будет ваша аватарка из профиля.</p>`;
   const usedCh = new Set(taken.map((a) => a?.ch));
   const usedCol = new Set(taken.map((a) => a?.color));
   return `<div class="picker">
@@ -333,6 +351,9 @@ function renderLobby(d) {
     </main>`;
 }
 
+// Пришли личные аватарки игроков из профиля платформы — перерисовать.
+addEventListener("lc:faces", () => render());
+
 function practiceCtx() {
   return { G: view(S.practice.g, "me"), you: "me", host: "me", online: false, key: "practice", tag: "Игра с ботами" };
 }
@@ -357,6 +378,7 @@ function cleanSelection(G, canPick) {
 }
 
 function renderTable(ctx) {
+  window.dispatchEvent(new CustomEvent("lc:game", { detail: { game: "flip", key: ctx.key, you: ctx.you, view: ctx.G } })); // достижения и аватарки платформы
   const { G, you } = ctx;
   const side = G.side;
   const me = G.players.find((p) => p.id === you);
@@ -402,10 +424,12 @@ function renderTable(ctx) {
   else if (!me) prompt = `Ходит ${esc(current?.name)}`;
   else if (myTurn && G.phase === "color") prompt = "Выберите цвет";
   else if (myTurn && G.phase === "drawn") prompt = "Сыграйте взятую карту или пропустите ход";
+  else if (myTurn && G.pending?.kind === "wildcolor")
+    prompt = `Тяните карты из колоды, пока не выпадет цвет «${COLOR_NAMES[G.pending.color]}»${G.pending.left > 1 ? ` (нужно ещё ${G.pending.left})` : ""}`;
   else if (myTurn && G.pending && !S.sel.length)
     prompt = `Вам кидают +${G.pending.amount}! Перекиньте такой же картой (${KIND_NAMES[G.pending.kind]}) — или возьмите ${G.pending.amount}`;
-  else if (myTurn && S.sel.length) prompt = `Выбрано: ${cardsWord(S.sel.length)} — нажмите «Положить»`;
-  else if (myTurn && hints && !G.hand.some((c) => c.ok)) prompt = "Подходящих карт нет — возьмите из колоды";
+  else if (myTurn && S.sel.length) prompt = S.sel.length > 1 ? `Выбрано: ${cardsWord(S.sel.length)} — нажмите на любую из них ещё раз, чтобы положить` : "Нажмите на карту ещё раз — и она ляжет в сброс";
+  else if (myTurn && hints && !G.hand.some((c) => c.ok)) prompt = "Подходящих карт нет — нажмите на колоду";
   else if (myTurn) prompt = "Ваш ход — выберите карту";
   else prompt = `Ходит ${esc(current?.name)}…`;
 
@@ -418,10 +442,11 @@ function renderTable(ctx) {
 
   let shoutBtn = "";
   if (me && playing) {
+    // Одна и та же кнопка: появляется в начале моего хода (останется одна карта), нажал — пропала;
+    // не нажал и сходил — висит, пока меня не поймали или пока не сходил кто-то другой.
     if (G.vulnerable === you) shoutBtn = `<button class="btn shout hot" data-do="shout">Последняя!</button>`;
-    else if (me.count === 1) shoutBtn = `<button class="btn shout armed" disabled>✓ Последняя</button>`;
-    else if (goingToOne)
-      shoutBtn = `<button class="btn shout ${S.shoutArmed ? "armed" : ""}" data-do="arm" aria-pressed="${S.shoutArmed}" title="Нажмите до того, как останетесь с одной картой">${S.shoutArmed ? "✓ Скажу «Последняя!»" : "Последняя!"}</button>`;
+    else if (goingToOne && canPick && !S.shoutArmed)
+      shoutBtn = `<button class="btn shout" data-do="arm" title="Нажмите до того, как останетесь с одной картой">Последняя!</button>`;
   }
 
   const hand = me ? sortHand(G.hand, side, settings.sort) : [];
@@ -432,7 +457,7 @@ function renderTable(ctx) {
     `<main class="table side-${side}" style="--opps:${opps.length}">
         <section class="opps">${opps.map(seatHtml).join("")}</section>
         <section class="center">
-          <button class="pile draw" data-do="draw" ${myTurn && G.phase === "play" ? "" : "disabled"} title="Колода: сверху видна обратная сторона карты">
+          <button class="pile draw ${myTurn && G.phase === "play" ? "can" : ""} ${nothingToPlay ? "nudge" : ""}" data-do="draw" ${myTurn && G.phase === "play" ? "" : "disabled"} title="Нажмите на колоду, чтобы взять карту">${myTurn && G.phase === "play" ? `<span class="take-tag">${G.pending && G.pending.kind !== "wildcolor" ? `Взять ${G.pending.amount}` : "Взять"}</span>` : ""}
             ${G.drawBack ? cardHtml(G.drawBack, other(side), { cls: "big" }) : `<div class="fc empty big"></div>`}
             <span class="count">${G.drawCount}</span>
             <span class="pile-label">Колода<br><small>видна ${side === "day" ? "ночная" : "дневная"} сторона</small></span>
@@ -441,7 +466,8 @@ function renderTable(ctx) {
             <span class="side-badge">${sideIcon(side)} ${side === "day" ? "День" : "Ночь"}</span>
             <span class="color-chip c-${G.color} ${side}"><i></i>${COLOR_NAMES[G.color]}</span>
             <span class="dir" title="Направление ходов">${G.dir === 1 ? "↻ по часовой" : "↺ против часовой"}</span>
-            ${G.pending ? `<span class="pending-badge" title="Следующий перекидывает такой же картой или берёт всё">Штраф копится: <b>+${G.pending.amount}</b></span>` : ""}
+            ${G.pending?.kind === "wildcolor" ? `<span class="pending-badge" title="Игрок тянет карты из колоды, пока не выпадет названный цвет">Тянет до цвета: <b>+${G.pending.amount}</b></span>` : ""}
+            ${G.pending && G.pending.kind !== "wildcolor" ? `<span class="pending-badge" title="Следующий перекидывает такой же картой или берёт всё">Штраф копится: <b>+${G.pending.amount}</b></span>` : ""}
             <span class="round">Раунд ${G.round} · матч до ${G.target}</span>
             <span class="event" aria-live="polite">${esc(lastEvent)}</span>
           </div>
@@ -457,9 +483,7 @@ function renderTable(ctx) {
             <span class="grow"></span>
             ${shoutBtn}
             ${G.phase === "color" && myTurn ? `<button class="btn primary" data-do="askColor">Выбрать цвет</button>` : ""}
-            ${S.sel.length ? `<button class="btn primary" data-do="playSel">Положить${S.sel.length > 1 ? ` (${S.sel.length})` : ""}</button><button class="btn" data-do="clearSel">Отмена</button>` : ""}
             ${G.phase === "drawn" && myTurn ? `<button class="btn" data-do="pass">Пропустить ход</button>` : ""}
-            <button class="btn ${nothingToPlay ? "primary nudge" : ""}" data-do="draw" ${myTurn && G.phase === "play" ? "" : "disabled"}>${G.pending && myTurn ? `Взять ${G.pending.amount}` : "Взять карту"}</button>
           </div>
           <div class="hand ${canPick ? "active" : ""} ${hints ? "hints" : ""}">${hand
             .map(
@@ -738,8 +762,8 @@ function showSettings() {
       <span><b>Подсвечивать карты, которые можно положить</b><br><small class="muted">Если выключить, все карты выглядят одинаково — ищите ходы сами.</small></span></label>
     <label class="check"><input type="checkbox" id="setSound" ${settings.sound ? "checked" : ""} />
       <span><b>Звуковой сигнал, когда наступает мой ход</b></span></label>
-    <label class="check"><input type="checkbox" id="setMusic" ${settings.music ? "checked" : ""} />
-      <span><b>Музыка во время партии</b></span></label>
+    <label class="setting" style="display:flex;flex-direction:column;gap:6px"><b>Громкость музыки во время партии</b>
+      <span style="display:flex;align-items:center;gap:10px"><input type="range" id="setMusicVol" min="0" max="100" step="5" value="${settings.musicVolume}" style="flex:1" /><output style="min-width:4em">${settings.musicVolume ? settings.musicVolume + "%" : "выкл."}</output></span></label>
     <div class="setting">
       <b>Сортировка карт в руке</b>
       <div class="seg" role="group">
@@ -793,7 +817,7 @@ function showRules() {
       <p><b>Цель.</b> Первым избавиться от всех карт. Победитель раунда получает очки за карты, оставшиеся у соперников. Матч длится до 500 очков (можно выбрать 250 или 1000).</p>
       <p><b>Колода</b> — 112 двусторонних карт, каждому раздаётся по 7. Играют от 2 до 10 человек.</p>
       <p><b>Ход.</b> Положите карту того же цвета, того же числа или того же действия, что лежит сверху. Нечем ходить — возьмите карту; если она подходит, её можно сразу сыграть.</p>
-      <p><b>Как ходить.</b> Нажмите на карту — она поднимется. Нажмите на неё ещё раз или на кнопку «Положить».</p>
+      <p><b>Как ходить.</b> Нажмите на карту — она поднимется. Нажмите на неё ещё раз — и она ляжет в сброс. Чтобы взять карту, нажмите на колоду.</p>
       <p><b>Одинаковые карты.</b> Если у вас несколько карт одного цвета и значения (например, две «7 редстоун»), выберите их все и положите за один ход. Игра не подсказывает, что у вас есть пара, — заметить её ваша задача. Действия срабатывают за каждую карту: два «+1» — это +2, два «Пропуска» пропускают двоих.</p>
       <p><b>Штраф можно перекинуть.</b> Вам кинули +1, +5 или «Любой цвет +2»? Положите такую же карту — и штраф копится дальше:
       на +1 кладут +1, и следующий уже должен взять 2, и так пока у кого-то не найдётся такой карты. Тот берёт всё накопленное и пропускает ход.
@@ -814,7 +838,7 @@ function showRules() {
         <li><b>Тяни до цвета</b> — вы называете цвет, следующий тянет карты, пока не вытянет этот цвет, и пропускает ход.</li>
       </ul>
       <p><b>Переворот</b> есть на обеих сторонах: переворачиваются все руки, колода и сброс, и игра продолжается другой стороной.</p>
-      <p><b>«Последняя!»</b> Если после хода у вас останется одна карта — нажмите «Последняя!» заранее. Забыли — любой соперник может нажать «Поймать!», пока следующий игрок не сходил, и вы возьмёте 2 карты.</p>
+      <p><b>«Последняя!»</b> Если после хода у вас останется одна карта — в свой ход нажмите «Последняя!», а потом кладите карту. Забыли — любой соперник может нажать «Поймать!», пока следующий игрок не сходил, и вы возьмёте 2 карты.</p>
       <p><b>Очки.</b> Числа — по номиналу; +1 — 10; +5, пропуск, разворот, переворот — 20; пропуск всех — 30; любой цвет — 40; любой цвет +2 — 50; тяни до цвета — 60.</p>
       <p class="muted">В онлайне на ход даётся 45 секунд, потом за игрока берётся карта автоматически.</p>
     </div>
@@ -1219,13 +1243,17 @@ document.addEventListener("click", (e) => {
   if (!b || b.disabled) return;
   handlers[b.dataset.do]?.(b, e);
 });
+// Ползунок громкости музыки: меняется сразу, пока двигаешь.
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "setMusicVol") return;
+  settings.musicVolume = Number(e.target.value) || 0;
+  const out = e.target.nextElementSibling;
+  if (out) out.textContent = settings.musicVolume ? settings.musicVolume + "%" : "выкл.";
+  saveSettings();
+  updateMusic();
+});
 document.addEventListener("change", (e) => {
   if (e.target.id === "roomTarget") doAction("target", { value: Number(e.target.value) });
-  if (e.target.id === "setMusic") {
-    settings.music = e.target.checked;
-    saveSettings();
-    updateMusic();
-  }
   if (e.target.id === "setSound") {
     settings.sound = e.target.checked;
     saveSettings();

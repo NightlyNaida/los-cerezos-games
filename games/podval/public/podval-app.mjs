@@ -118,7 +118,14 @@ function header(tag = "", { exit = false, side = false } = {}) {
     <button class="quiet icon" id="themeToggle" title="Сменить тему" aria-label="Сменить тему">${ICON.theme}</button>
   </div></header>`;
 }
-const badgeHtml = (name, color, cls = "") =>
+// Личная аватарка и значки игрока из профиля платформы (если есть) — см. /platform/profile.mjs.
+const badgeHtml = (name, color, cls = "") => {
+  const key = "col:" + color;
+  const face = window.lcFaces?.[key];
+  const html = face ? `<span class="tok ${cls}"><img src="${esc(face)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block"></span>` : gameBadgeHtml(name, color, cls);
+  return window.lcMedals ? window.lcMedals(key, html) : html;
+};
+const gameBadgeHtml = (name, color, cls = "") =>
   `<span class="tok ${cls}" style="--pc:${(AVATAR_COLORS[color] || AVATAR_COLORS[0]).hex}">${esc((name || "?").replace(/^Бот\s+/, "").slice(0, 1).toUpperCase())}</span>`;
 function colorPicker(sel, taken = []) {
   const used = new Set(taken);
@@ -239,7 +246,7 @@ function renderLobby(d) {
             .join("")}</ul>
           ${
             isHost
-              ? `<label class="field inline">Обсуждение в раунде
+              ? `<label class="field inline">Время на речь каждого
                   <select id="talkSel">${TALK_OPTIONS.map((ms) => `<option value="${ms}" ${ms === d.talkMs ? "selected" : ""}>${minutes(ms)}</option>`).join("")}</select>
                 </label>
                 <div class="row">
@@ -247,7 +254,7 @@ function renderLobby(d) {
                   <button class="btn primary" data-do="start" ${n < MIN_PLAYERS ? "disabled" : ""}>Начать игру</button>
                 </div>
                 ${n < MIN_PLAYERS ? `<p class="muted small">Нужно минимум ${MIN_PLAYERS} игрока. Не хватает — добавьте ботов: они открывают карты и голосуют, но не спорят.</p>` : ""}`
-              : `<p class="muted">Обсуждение в раунде: ${minutes(d.talkMs)}.</p><p class="wait">Ждём, пока хозяин начнёт игру…</p>`
+              : `<p class="muted">Обсуждение по очереди, на речь каждого: ${minutes(d.talkMs)}.</p><p class="wait">Ждём, пока хозяин начнёт игру…</p>`
           }
         </section>
         ${mine ? `<section class="panel">${colorPicker(mine.color, taken)}</section>` : ""}
@@ -313,24 +320,31 @@ function cardRows(p, G, you) {
 function specialHtml(p, G, you) {
   if (!p.special) return "";
   const s = SPECIALS[p.special.k];
-  if (p.id !== you) return `<div class="spec used">${ICON.star}<span>Сыграна «${esc(s.t)}»</span></div>`;
+  // Чужая карта видна, если её сыграли, украли или узнал «Шпион».
+  if (p.id !== you)
+    return `<div class="spec used">${ICON.star}<span>${p.special.stolen ? `Украдена «${esc(s.t)}»` : p.special.used ? `Сыграна «${esc(s.t)}»` : `Особая карта: «${esc(s.t)}» <small>${esc(s.d)}</small>`}</span></div>`;
+  const need = SPECIAL_NEEDS[p.special.k] || {};
   const voteRound = G.per[G.round] - G.votesDone > 0;
-  const waits = ["immune", "double"].includes(p.special.k) && !voteRound;
-  const usable = !p.out && !p.special.used && ["reveal", "talk", "vote"].includes(G.phase) && !waits;
+  const waits = (need.vote || ["immune", "double"].includes(p.special.k)) && !voteRound;
+  const wrongPhase = !!need.phase && G.phase !== need.phase;
+  const selfSpeaking = p.special.k === "floor" && G.speaker === you; // «Слово вне очереди», когда и так говоришь
+  const usable = !p.out && !p.special.used && ["reveal", "talk", "vote"].includes(G.phase) && !waits && !wrongPhase && !selfSpeaking;
   return `<div class="spec ${p.special.used ? "used" : ""}">
     ${ICON.star}
     <span><b>${esc(s.t)}</b><small>${esc(s.d)}</small></span>
-    ${p.special.used ? `<em>сыграна</em>` : usable ? `<button class="btn tiny" data-do="special">Сыграть</button>` : waits && !p.out && G.phase !== "over" ? `<em>в раунде с голосованием</em>` : ""}
+    ${p.special.used ? `<em>сыграна</em>` : usable ? `<button class="btn tiny" data-do="special">Сыграть</button>` : waits && !p.out && G.phase !== "over" ? `<em>в раунде с голосованием</em>` : wrongPhase && !p.out && G.phase !== "over" ? `<em>${need.phase === "talk" ? "во время обсуждения" : "во время голосования"}</em>` : selfSpeaking ? `<em>ты и так говоришь</em>` : ""}
   </div>`;
 }
 function statusChips(p, G, you) {
   const chips = [];
   if (p.out) chips.push(`<span class="chip out">снаружи${p.outRound ? ` · раунд ${p.outRound}` : ""}</span>`);
   else if (G.phase === "reveal") chips.push(p.revealed ? `<span class="chip ok">${ICON.check}открыто</span>` : `<span class="chip wait">выбирает…</span>`);
+  else if (G.phase === "talk" && G.speaker === p.id) chips.push(`<span class="chip wait">говорит</span>`);
   else if (G.phase === "talk" && (p.ready || p.bot)) chips.push(`<span class="chip ok">${ICON.check}готово</span>`);
   else if (G.phase === "vote" && p.voted) chips.push(`<span class="chip ok">${ICON.check}голос</span>`);
   if (p.immune && !p.out) chips.push(`<span class="chip shield">${ICON.shield}под защитой</span>`);
   if (p.double && !p.out) chips.push(`<span class="chip">голос ×2</span>`);
+  if (p.muted && !p.out) chips.push(`<span class="chip">без голоса</span>`);
   if (G.phase === "result" && G.result?.tally?.[p.id]) chips.push(`<span class="chip votes">${G.result.tally[p.id]} ${plural(G.result.tally[p.id], "голос", "голоса", "голосов")}</span>`);
   if (G.phase === "over" && G.winners?.includes(p.id)) chips.push(`<span class="chip win">★ победа</span>`);
   if (p.bot) chips.push(`<span class="chip">бот</span>`);
@@ -389,9 +403,16 @@ function phaseHtml(G, ctx) {
     next = "Не ждать";
   } else if (G.phase === "talk") {
     const ready = alive.filter((p) => p.ready || p.bot).length;
-    text = `<b>Докажите, что вы нужнее.</b> ${inRound ? `После обсуждения — голосование: ${inRound === 1 ? "изгоняем одного" : `изгоняем ${inRound} по очереди`}.` : "В этом раунде без голосования."} Готовы: ${ready} из ${alive.length}.`;
-    if (me && !me.out) action = `<button class="btn ${me.ready ? "" : "primary"}" data-do="ready">${me.ready ? "Ещё поговорим" : inRound ? "Готов голосовать" : "Готов дальше"}</button>`;
-    next = inRound ? "К голосованию" : "Следующий раунд";
+    const nameOf = (id) => esc(G.players.find((p) => p.id === id)?.name);
+    const sp = G.players.find((p) => p.id === G.speaker);
+    const mine = !!me && !me.out && G.speaker === me.id;
+    const order = (G.queue || []).map(nameOf).filter(Boolean);
+    const who = !sp ? "<b>Докажите, что вы нужнее.</b>" : mine ? "<b>Твоя очередь говорить!</b> Докажи, что ты нужнее." : `<b>Говорит ${esc(sp.name)}</b> — остальные слушают.`;
+    const queueTxt = sp ? (order.length ? ` Дальше: ${order.join(" → ")}.` : " Это последняя речь в раунде.") : "";
+    text = `${who}${queueTxt} ${inRound ? `После обсуждения — голосование: ${inRound === 1 ? "изгоняем одного" : `изгоняем ${inRound} по очереди`}.` : "В этом раунде без голосования."} Готовы: ${ready} из ${alive.length}.`;
+    if (mine) action = `<button class="btn primary" data-do="pass">Закончить речь</button>`;
+    else if (me && !me.out) action = `<button class="btn ${me.ready ? "" : "primary"}" data-do="ready">${me.ready ? "Ещё поговорим" : inRound ? "Готов голосовать" : "Готов дальше"}</button>`;
+    next = sp && order.length ? "Следующий" : inRound ? "К голосованию" : "Следующий раунд";
   } else if (G.phase === "vote") {
     const voted = alive.filter((p) => p.voted).length;
     const only = G.only ? ` Переголосовка между: <b>${G.only.map((id) => esc(G.players.find((p) => p.id === id)?.name)).join(", ")}</b>.` : "";
@@ -437,8 +458,12 @@ function epilogueHtml(G, ctx) {
   </section>`;
 }
 
+// Пришли личные аватарки игроков из профиля платформы — перерисовать.
+addEventListener("lc:faces", () => render());
+
 function renderGame(d) {
   const G = d.game;
+  window.dispatchEvent(new CustomEvent("lc:game", { detail: { game: "podval", key: d.room, you: d.you, view: G } })); // достижения и аватарки платформы
   const ctx = { you: d.you, host: d.host, wins: d.wins };
   const me = G.players.find((p) => p.id === d.you);
   // Звуки и заголовок вкладки
@@ -516,15 +541,15 @@ function pick(title, sub, options) {
 }
 dlg.addEventListener("click", (e) => {
   const b = e.target.closest("[data-pick]");
-  if (b && pickResolve) {
+  if (b) {
     const r = pickResolve;
     pickResolve = null;
     dlg.close();
-    r(b.dataset.pick || null);
+    r?.(b.dataset.pick || null);
   } else if (e.target === dlg && dlg.dataset.kind !== "pick") dlg.close();
 });
 dlg.addEventListener("close", () => {
-  if (pickResolve) {
+  if (pickResolve && !dlg.open) {
     const r = pickResolve;
     pickResolve = null;
     r(null);
@@ -540,7 +565,7 @@ function showRules() {
       <p><b>Суть.</b> Наверху катастрофа. Спасает только подвал, но мест в нём вдвое меньше, чем игроков. Ваша задача — попасть внутрь и сделать так, чтобы подвал выжил.</p>
       <p><b>Карты.</b> У каждого 7 тайных карт: ${CATS.map((c) => CAT_NAMES[c].toLowerCase()).join(", ")} — и одна особая карта. Свои карты видишь только ты, пока не откроешь их.</p>
       <p><b>Раунды.</b> Всего ${5} раундов. В первом все сразу открывают профессию и биологию. Дальше в начале раунда каждый открывает ещё одну карту на выбор, а в подвале находится что-то новое — полезное или проблема.</p>
-      <p><b>Обсуждение.</b> Спорьте, убеждайте, раскрывайте чужие слабости. Когда все нажали «Готов» или вышло время — голосование.</p>
+      <p><b>Обсуждение.</b> Говорят по очереди, у каждого своё время на речь (хозяин выбирает его в комнате). Закончил раньше — нажми «Закончить речь». Когда выступили все или все нажали «Готов» — голосование.</p>
       <p><b>Голосование.</b> Каждый нажимает на того, кто должен уйти. Больше голосов — покидает подвал, его карты открываются. При ничьей — переголосовка между лидерами, если снова ничья — жребий. Изгнания начинаются со второго раунда, ближе к концу их больше.</p>
       <p><b>Особые карты</b> играют один раз, когда угодно до конца голосования:</p>
       <ul>${sp}</ul>
@@ -575,33 +600,59 @@ async function playSpecial() {
   const me = G.players.find((p) => p.id === S.data.you);
   if (!me?.special || me.special.used) return;
   const k = me.special.k;
-  const need = SPECIAL_NEEDS[k];
+  const need = SPECIAL_NEEDS[k] || {};
   const sp = SPECIALS[k];
+  const NO_HIDE = ["prof", "bio"];
   let target = null;
   let cat = null;
   if (need.target) {
     const others = G.players.filter((p) => !p.out && p.id !== me.id);
+    const allOpen = (p) => CATS.every((c) => p.cards[c].open);
+    const noOpen = (p) => !CATS.some((c) => p.cards[c].open && (k !== "eraser" || !NO_HIDE.includes(c)));
     target = await pick(
       `«${esc(sp.t)}»: на кого?`,
       esc(sp.d),
       others.map((p) => ({
         v: p.id,
         html: `${badgeHtml(p.name, p.color, "sm")}<span>${esc(p.name)}</span>`,
-        disabled: k === "expose" && CATS.every((c) => p.cards[c].open),
+        disabled:
+          ((need.has === "closed" || need.cat === "closed") && allOpen(p)) ||
+          (need.cat === "open" && noOpen(p)) ||
+          (k === "pickpocket" && !!p.special?.used),
       })),
     );
     if (!target) return;
   }
   if (need.cat) {
     const tp = target ? G.players.find((p) => p.id === target) : null;
-    const cats = need.cat === "closed" ? CATS.filter((c) => !tp.cards[c].open && !tp.cards[c].peek) : CATS;
-    if (!cats.length) return toast("У этого игрока нечего подсматривать");
+    const cats = CATS.filter((c) =>
+      need.cat === "closed" ? !tp.cards[c].open && !tp.cards[c].peek
+      : need.cat === "open" ? tp.cards[c].open && (k !== "eraser" || !NO_HIDE.includes(c))
+      : need.cat === "mineOpen" ? me.cards[c].open && !NO_HIDE.includes(c)
+      : true,
+    );
+    if (!cats.length) return toast("Подходящих карт нет");
+    const hint =
+      {
+        reroll: "Эта твоя карта заменится новой и сразу откроется.",
+        census: "Все в подвале откроют эту карту.",
+        recon: "Ты тайком узнаешь эту карту у всех.",
+        rotate: "Все передадут эту карту следующему по кругу.",
+        reshuffle: "Эти карты перемешаются между всеми в подвале.",
+        forget: "Эта твоя карта снова закроется.",
+        truth: "Эта карта игрока откроется.",
+        hex: "Эта карта игрока заменится новой и откроется.",
+        eraser: "Эта карта игрока снова закроется.",
+        copy: "Твоя карта этой категории станет такой же.",
+      }[k] ||
+      (k === "swap" ? `Обменяешься с ${esc(tp.name)} — обе карты откроются.` : k === "blindswap" ? `Втёмную обменяешься с ${esc(tp.name)} — ничего не откроется.` : "");
+    const showMine = ["reroll", "swap", "blindswap", "forget", "copy"].includes(k);
     cat = await pick(
       `«${esc(sp.t)}»: какая категория?`,
-      k === "reroll" ? "Эта твоя карта заменится новой и сразу откроется." : k === "census" ? "Все в подвале откроют эту карту." : k === "swap" ? `Обменяешься с ${esc(tp.name)} — обе карты откроются.` : "",
+      hint,
       cats.map((c) => ({
         v: c,
-        html: `<span class="ci">${ICON[c]}</span><span>${CAT_NAMES[c]}${k === "reroll" || k === "swap" ? `<small>у тебя: ${esc(me.cards[c].t)}</small>` : ""}</span>`,
+        html: `<span class="ci">${ICON[c]}</span><span>${CAT_NAMES[c]}${showMine ? `<small>у тебя: ${esc(me.cards[c].t)}</small>` : need.cat === "open" ? `<small>${esc(tp.cards[c].t)}</small>` : ""}</span>`,
       })),
     );
     if (!cat) return;
@@ -821,6 +872,7 @@ const handlers = {
   },
   reveal: (b) => doAction("reveal", { cat: b.dataset.cat }),
   ready: () => doAction("ready"),
+  pass: () => doAction("pass"),
   vote: (b) => doAction("vote", { target: b.dataset.id }),
   special: () => playSpecial(),
   hostNext: () => doAction("hostNext"),

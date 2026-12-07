@@ -395,9 +395,17 @@ function avatarPickerHtml(taken = []) {
   }).join("")}</div>`;
 }
 
+// Пришли личные аватарки игроков из профиля платформы — перерисовать.
+addEventListener("lc:faces", () => render());
+// Значки игрока на показ у его аватарки (их видят все).
+function withMedals(id, html) {
+  return window.lcMedals ? window.lcMedals(id, html) : html;
+}
+
 function render() {
   ensureShell();
   const view = currentGameView();
+  if (S.mode !== "home" && view?.you) window.dispatchEvent(new CustomEvent("lc:game", { detail: { game: "mafia", key: S.mode === "solo" ? "solo" : S.room, you: view.you.id, view: view } })); // достижения и аватарки платформы
   checkPhaseSound(view);
   scene3d?.update(view);
 
@@ -548,8 +556,10 @@ function render() {
         ${d.seats
           .map((s) => {
             const av = AVATARS[s.avatar % AVATARS.length];
+            const seatId = s.id;
+            const face = window.lcFaces?.[seatId]; // личная аватарка из профиля
             return `<div class="roster-row">
-              <span class="av-dot" style="background:${av.style === "diva" ? av.dress : av.suit}">${av.style === "diva" ? "💋" : "🎩"}</span>
+              ${withMedals(seatId, `<span class="av-dot" style="background:${av.style === "diva" ? av.dress : av.suit}">${face ? `<img src="${esc(face)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : av.style === "diva" ? "💋" : "🎩"}</span>`)}
               <div class="roster-meta">
                 <strong>${esc(s.name)} ${s.id === d.host ? "👑" : ""} ${s.id === d.you ? "(вы)" : ""}</strong>
                 <small>${esc(av.name)}${s.bot ? " · бот" : ""}</small>
@@ -821,9 +831,11 @@ function renderActiveSide(sidePanel, view) {
     bodyHtml = view.players
       .map((p) => {
         const av = AVATARS[p.avatar % AVATARS.length];
+        const seatId = p.id;
+        const face = window.lcFaces?.[seatId]; // личная аватарка из профиля
         const r = p.role ? ROLES[p.role] : null;
         return `<div class="roster-row ${p.alive ? "" : "dead"}">
-          <span class="av-dot" style="background:${av.style === "diva" ? av.dress : av.suit}">${av.style === "diva" ? "💋" : "🎩"}</span>
+          ${withMedals(seatId, `<span class="av-dot" style="background:${av.style === "diva" ? av.dress : av.suit}">${face ? `<img src="${esc(face)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : av.style === "diva" ? "💋" : "🎩"}</span>`)}
           <div class="roster-meta">
             <strong>${esc(p.name)} ${p.id === you?.id ? "(вы)" : ""}</strong>
             <small>${r ? `${r.icon} ${r.name}` : p.alive ? "За столом" : "Выбыл"}</small>

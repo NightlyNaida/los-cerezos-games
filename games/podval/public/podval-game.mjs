@@ -10,8 +10,9 @@ export const REVEAL_MS = 60_000;
 export const VOTE_MS = 45_000;
 export const RESULT_MS = 9_000;
 export const BOT_DELAY = 1_500;
-export const TALK_OPTIONS = [60_000, 120_000, 180_000, 300_000];
-export const DEFAULT_TALK = 120_000;
+// Время на речь КАЖДОГО игрока: обсуждение идёт по очереди.
+export const TALK_OPTIONS = [30_000, 45_000, 60_000, 90_000];
+export const DEFAULT_TALK = 60_000;
 export const SURVIVE_AT = 3; // столько очков нужно подвалу, чтобы выжить
 
 export const AVATAR_COLORS = [
@@ -143,6 +144,8 @@ export function newGame(seats, { talkMs = DEFAULT_TALK, now = Date.now(), recent
     phaseAt: now,
     deadline: now + (TALK_OPTIONS.includes(talkMs) ? talkMs : DEFAULT_TALK),
     pool: {},
+    speaker: null, // кто сейчас говорит
+    queue: [], // кто говорит после него
     players: [],
     immune: {},
     double: {},
@@ -164,6 +167,7 @@ export function newGame(seats, { talkMs = DEFAULT_TALK, now = Date.now(), recent
   });
   log(g, `Катастрофа: ${catastrophe.t}. В подвале ${places} ${plural(places, "место", "места", "мест")}, а вас ${n}.`);
   log(g, "Раунд 1. Все открыли профессию и биологию — знакомьтесь и спорьте.");
+  startTalk(g, now);
   return g;
 }
 
@@ -202,9 +206,32 @@ function endReveal(g, now) {
       p.revealed = true;
     }
   }
-  setPhase(g, "talk", g.talkMs, now);
+  startTalk(g, now);
+}
+// Обсуждение по очереди: каждый живой игрок (кроме ботов) получает слово на talkMs.
+// Первым каждый раунд говорит следующий по кругу.
+function startTalk(g, now) {
+  const ids = alive(g).filter((p) => !p.bot).map((p) => p.id);
+  const k = ids.length ? (g.round - 1) % ids.length : 0;
+  g.queue = [...ids.slice(k), ...ids.slice(0, k)];
+  g.speaker = null;
+  nextSpeaker(g, now);
+}
+function nextSpeaker(g, now) {
+  const queue = (g.queue ||= []);
+  while (queue.length) {
+    const p = byId(g, queue.shift());
+    if (!p || p.out || p.bot) continue;
+    g.speaker = p.id;
+    setPhase(g, "talk", g.talkMs, now);
+    log(g, `Слово — ${p.name}.`);
+    return;
+  }
+  endTalk(g, now);
 }
 function endTalk(g, now) {
+  g.speaker = null;
+  g.queue = [];
   if (remaining(g) === 0) return finish(g);
   if (g.per[g.round] - g.votesDone > 0) return startVote(g, null, now);
   startRound(g, now);
@@ -229,9 +256,14 @@ function endVote(g, now) {
   const tally = {};
   const votes = {};
   for (const p of living) {
-    if (!p.vote || !eligible.includes(p.vote) || p.vote === p.id) continue;
+    if (!p.vote || !eligible.includes(p.vote) || p.vote === p.id || fx(g, "mute", p.id)) continue;
     votes[p.id] = p.vote;
-    tally[p.vote] = (tally[p.vote] || 0) + (g.double[p.id] === g.round ? 2 : 1);
+    tally[p.vote] = (tally[p.vote] || 0) + (fx(g, "mega", p.id) ? 3 : g.double[p.id] === g.round ? 2 : 1);
+  }
+  for (const id of eligible) {
+    if (fx(g, "goat", id)) tally[id] = (tally[id] || 0) + 1;
+    if (fx(g, "alibi", id) && tally[id]) tally[id] -= 1;
+    if (tally[id] === 0) delete tally[id];
   }
   const max = Math.max(0, ...Object.values(tally));
   const top = max ? eligible.filter((id) => tally[id] === max) : eligible;
@@ -348,6 +380,12 @@ export function act(g, pid, action, body = {}, now = Date.now()) {
       if (alive(g).every((q) => q.ready || q.bot)) endTalk(g, now);
       return;
     }
+    case "pass": {
+      if (g.phase !== "talk") throw fail("Сейчас не обсуждение");
+      if (g.speaker !== pid) throw fail("Сейчас говорит другой игрок");
+      nextSpeaker(g, now);
+      return;
+    }
     case "vote": {
       if (g.phase !== "vote") throw fail("Сейчас не голосование");
       if (!canBeVoted(g, pid, body.target)) throw fail("За этого игрока голосовать нельзя");
@@ -359,7 +397,7 @@ export function act(g, pid, action, body = {}, now = Date.now()) {
       return useSpecial(g, p, body, now);
     case "hostNext": {
       if (g.phase === "reveal") endReveal(g, now);
-      else if (g.phase === "talk") endTalk(g, now);
+      else if (g.phase === "talk") nextSpeaker(g, now);
       else if (g.phase === "vote") endVote(g, now);
       else if (g.phase === "result") endResult(g, now);
       return;
@@ -369,20 +407,35 @@ export function act(g, pid, action, body = {}, now = Date.now()) {
   }
 }
 
+// Временные эффекты особых карт: действуют до конца текущего раунда.
+function fx(g, kind, id) {
+  return g.fx?.[kind + ":" + id] === g.round;
+}
+function setFx(g, kind, id) {
+  (g.fx ||= {})[kind + ":" + id] = g.round;
+}
+// Карта категории поменялась — то, что о ней тайком узнали раньше, больше не верно.
+function forgetPeeks(g, cat, owners) {
+  for (const q of g.players)
+    for (const id of Object.keys(q.known)) if (!owners || owners.includes(id)) q.known[id] = q.known[id].filter((c) => c !== cat);
+}
+const NO_HIDE = ["prof", "bio"]; // профессию и биологию обратно не закрывают
+
 function useSpecial(g, p, body, now) {
-  if (!["reveal", "talk", "vote"].includes(g.phase)) throw fail("Особую карту сейчас сыграть нельзя");
   if (p.special.used) throw fail("Особая карта уже сыграна");
   const k = p.special.k;
-  const need = SPECIAL_NEEDS[k];
-  const name = SPECIALS[k].t;
+  const need = SPECIAL_NEEDS[k] || {};
+  const name = SPECIALS[k]?.t || "Особая карта";
+  if (need.phase && g.phase !== need.phase) throw fail(need.phase === "talk" ? "Эту карту играют во время обсуждения" : "Эту карту играют во время голосования");
+  if (!["reveal", "talk", "vote"].includes(g.phase)) throw fail("Особую карту сейчас сыграть нельзя");
   let target = null;
   if (need.target) {
     target = byId(g, body.target);
     if (!target || target.out || target === p) throw fail("Выбери другого игрока в подвале");
   }
-  const cat = body.cat;
+  const cat = need.fixed || body.cat;
   if (need.cat && !CATS.includes(cat)) throw fail("Выбери категорию");
-  if ((k === "immune" || k === "double") && g.per[g.round] - g.votesDone <= 0) throw fail("В этом раунде голосования нет — прибереги карту");
+  if ((need.vote || k === "immune" || k === "double") && g.per[g.round] - g.votesDone <= 0) throw fail("В этом раунде голосования нет — прибереги карту");
   switch (k) {
     case "immune":
       g.immune[p.id] = g.round;
@@ -416,16 +469,27 @@ function useSpecial(g, p, body, now) {
       log(g, `${p.name} тайком заглядывает в досье игрока ${target.name}.`);
       break;
     }
-    case "reroll": {
+    case "reroll":
+    case "vaccine":
+    case "retrain":
+    case "therapy":
+    case "flea":
+    case "newhobby":
+    case "legend":
+    case "papers": {
       const old = p.cards[cat].t;
       p.cards[cat] = draw(g, cat, p);
       p.cards[cat].open = true;
       log(g, `${p.name} играет «${name}»: «${CAT_NAMES[cat]}» было «${old}», стало «${p.cards[cat].t}».`);
       break;
     }
-    case "census": {
+    case "census":
+    case "customs":
+    case "medcheck":
+    case "fears":
+    case "secrets": {
       for (const q of alive(g)) q.cards[cat].open = true;
-      log(g, `${p.name} объявляет перекличку: все открывают «${CAT_NAMES[cat]}».`);
+      log(g, k === "census" ? `${p.name} объявляет перекличку: все открывают «${CAT_NAMES[cat]}».` : `${p.name} играет «${name}»: все открывают «${CAT_NAMES[cat]}».`);
       break;
     }
     case "cot": {
@@ -443,6 +507,196 @@ function useSpecial(g, p, body, now) {
       log(g, `${p.name} играет «Раскладушку»: в подвале теперь ${g.places} ${plural(g.places, "место", "места", "мест")}.`);
       break;
     }
+    // ----- Голосование -----
+    case "megaphone":
+      setFx(g, "mega", p.id);
+      log(g, `${p.name} берёт «Мегафон»: в этом раунде этот голос считается за три.`);
+      break;
+    case "gag":
+      setFx(g, "mute", target.id);
+      log(g, `${p.name} играет «Кляп»: голос игрока ${target.name} в этом раунде не считается.`);
+      break;
+    case "shield":
+      g.immune[target.id] = g.round;
+      if (g.phase === "vote") for (const q of g.players) if (q.vote === target.id) q.vote = null;
+      log(g, `${p.name} заступается за игрока ${target.name}: в этом раунде против него голосовать нельзя.`);
+      break;
+    case "confess":
+      if (!closedCats(p).length) throw fail("У тебя и так всё открыто");
+      openAll(p);
+      g.immune[p.id] = g.round;
+      if (g.phase === "vote") for (const q of g.players) if (q.vote === p.id) q.vote = null;
+      log(g, `${p.name} играет «Чистосердечное»: открывает все свои карты, и в этом раунде против этого игрока голосовать нельзя.`);
+      break;
+    case "goat":
+      setFx(g, "goat", target.id);
+      log(g, `${p.name} пишет «Донос»: у игрока ${target.name} в этом голосовании на один голос против больше.`);
+      break;
+    case "alibi":
+      setFx(g, "alibi", p.id);
+      log(g, `${p.name} предъявляет «Алиби»: один голос против этого игрока не засчитается.`);
+      break;
+    case "recount":
+      for (const q of g.players) q.vote = null;
+      setPhase(g, "vote", VOTE_MS, now);
+      log(g, `${p.name} требует «Пересчёт»: все голоса сброшены, голосуем заново.`);
+      break;
+    // ----- Обсуждение и время -----
+    case "floor":
+      if (g.speaker === p.id) throw fail("Ты и так сейчас говоришь");
+      g.queue = (g.queue || []).filter((id) => id !== p.id);
+      if (g.speaker) g.queue.unshift(g.speaker);
+      g.speaker = p.id;
+      setPhase(g, "talk", g.talkMs, now);
+      log(g, `${p.name} берёт «Слово вне очереди».`);
+      break;
+    case "silence": {
+      const speaking = g.speaker === target.id;
+      if (!speaking && !(g.queue || []).includes(target.id)) throw fail("Этот игрок в этом раунде уже выступил");
+      g.queue = g.queue.filter((id) => id !== target.id);
+      log(g, `${p.name} объявляет «Тишину в зале»: ${target.name} в этом раунде остаётся без речи.`);
+      p.special.used = true;
+      if (speaking) nextSpeaker(g, now);
+      return;
+    }
+    case "extend":
+      if (!g.deadline) throw fail("Сейчас нет таймера");
+      g.deadline += 30_000;
+      log(g, `${p.name} просит «Регламент»: ещё 30 секунд.`);
+      break;
+    case "rush":
+      if (!g.deadline) throw fail("Сейчас нет таймера");
+      if (g.deadline - now <= 10_000) throw fail("Времени и так почти не осталось");
+      g.deadline = now + 10_000;
+      log(g, `${p.name} объявляет «Цейтнот»: этот этап закончится через 10 секунд.`);
+      break;
+    // ----- Тайны -----
+    case "truth":
+      if (target.cards[cat].open) throw fail("Эта карта и так открыта");
+      target.cards[cat].open = true;
+      log(g, `${p.name} даёт игроку ${target.name} «Сыворотку правды»: «${CAT_NAMES[cat]}» — ${target.cards[cat].t}.`);
+      break;
+    case "leak": {
+      const cats = shuffle(closedCats(target)).slice(0, 2);
+      if (!cats.length) throw fail("У этого игрока всё уже открыто");
+      for (const c of cats) target.cards[c].open = true;
+      log(g, `${p.name} устраивает «Утечку»: у игрока ${target.name} открывается ${cats.map((c) => `«${CAT_NAMES[c]}» — ${target.cards[c].t}`).join(", ")}.`);
+      break;
+    }
+    case "roulette": {
+      const pool = alive(g).filter((q) => q !== p && closedCats(q).length);
+      if (!pool.length) throw fail("У всех уже всё открыто");
+      const q = pool[rand(pool.length)];
+      const cats = closedCats(q);
+      const c = cats[rand(cats.length)];
+      q.cards[c].open = true;
+      log(g, `${p.name} крутит «Рулетку»: выпал игрок ${q.name} — «${CAT_NAMES[c]}»: ${q.cards[c].t}.`);
+      break;
+    }
+    case "dossier": {
+      const cats = closedCats(target);
+      if (!cats.length) throw fail("У этого игрока всё уже открыто");
+      p.known[target.id] = [...new Set([...(p.known[target.id] || []), ...cats])];
+      log(g, `${p.name} достаёт «Полное досье» на игрока ${target.name}.`);
+      break;
+    }
+    case "recon":
+      for (const q of alive(g)) if (q !== p && !q.cards[cat].open) p.known[q.id] = [...new Set([...(p.known[q.id] || []), cat])];
+      log(g, `${p.name} проводит «Разведку»: тайком узнаёт у всех «${CAT_NAMES[cat]}».`);
+      break;
+    case "spy":
+      p.spied = [...new Set([...(p.spied || []), target.id])];
+      log(g, `${p.name} — «Шпион»: тайком узнаёт особую карту игрока ${target.name}.`);
+      break;
+    // ----- Свои и чужие карты -----
+    case "forget":
+    case "eraser": {
+      const owner = k === "forget" ? p : target;
+      if (NO_HIDE.includes(cat) || !owner.cards[cat].open) throw fail("Закрыть можно только открытую карту, кроме профессии и биологии");
+      owner.cards[cat].open = false;
+      log(g, k === "forget" ? `${p.name} играет «Забывчивость»: карта «${CAT_NAMES[cat]}» снова закрыта.` : `${p.name} берёт «Ластик»: у игрока ${target.name} карта «${CAT_NAMES[cat]}» снова закрыта.`);
+      break;
+    }
+    case "copy": {
+      const src = target.cards[cat];
+      if (!src.open) throw fail("Скопировать можно только открытую карту");
+      p.cards[cat] = { ...src, tags: [...(src.tags || [])], open: true };
+      log(g, `${p.name} — «Подражатель»: теперь «${CAT_NAMES[cat]}» как у игрока ${target.name}: ${src.t}.`);
+      break;
+    }
+    case "jinx":
+    case "sabotage":
+    case "rumor":
+    case "hex": {
+      const old = target.cards[cat];
+      target.cards[cat] = draw(g, cat, target);
+      target.cards[cat].open = true;
+      forgetPeeks(g, cat, [target.id]);
+      log(g, `${p.name} играет «${name}» на игрока ${target.name}: «${CAT_NAMES[cat]}» ${old.open ? `было «${old.t}», ` : ""}теперь «${target.cards[cat].t}».`);
+      break;
+    }
+    case "blindswap": {
+      const mine = p.cards[cat];
+      const theirs = target.cards[cat];
+      const [mo, to] = [mine.open, theirs.open];
+      p.cards[cat] = theirs;
+      target.cards[cat] = mine;
+      theirs.open = mo;
+      mine.open = to;
+      forgetPeeks(g, cat, [p.id, target.id]);
+      log(g, `${p.name} и ${target.name} втёмную меняются картами «${CAT_NAMES[cat]}» — «Кот в мешке».`);
+      break;
+    }
+    case "rotate":
+    case "reshuffle": {
+      const ring = alive(g);
+      const cards = ring.map((q) => q.cards[cat]);
+      const opens = cards.map((c) => c.open);
+      const moved = k === "rotate" ? [cards[cards.length - 1], ...cards.slice(0, -1)] : shuffle([...cards]);
+      ring.forEach((q, i) => {
+        q.cards[cat] = moved[i];
+        moved[i].open = opens[i];
+      });
+      forgetPeeks(g, cat);
+      log(g, k === "rotate" ? `${p.name} запускает «Круговорот»: все передают карту «${CAT_NAMES[cat]}» следующему.` : `${p.name} устраивает «Перетасовку»: карты «${CAT_NAMES[cat]}» перемешаны между всеми в подвале.`);
+      break;
+    }
+    // ----- Подвал и особые карты -----
+    case "tight":
+      if (g.places <= 1) throw fail("Теснее уже некуда");
+      g.places--;
+      g.per[ROUNDS]++;
+      log(g, `${p.name} играет «Теснота»: в подвале теперь ${g.places} ${plural(g.places, "место", "места", "мест")} — в последнем раунде изгоняют на одного больше.`);
+      break;
+    case "amnesty": {
+      if (g.phase === "vote") throw fail("Во время голосования амнистию не объявляют");
+      const back = [...g.finished].reverse().map((id) => byId(g, id)).find((q) => q?.out);
+      if (!back) throw fail("Ещё никого не изгнали");
+      back.out = false;
+      back.outRound = null;
+      back.revealed = true;
+      back.ready = false;
+      back.vote = null;
+      g.finished = g.finished.filter((id) => id !== back.id);
+      g.per[ROUNDS]++;
+      log(g, `${p.name} объявляет «Амнистию»: ${back.name} возвращается в подвал! В последнем раунде изгоняют на одного больше.`);
+      break;
+    }
+    case "pickpocket":
+      if (target.special.used) throw fail("У этого игрока особая карта уже сыграна");
+      p.special = { k: target.special.k, used: false };
+      target.special.used = true;
+      target.special.stolen = true;
+      log(g, `${p.name} — «Карманник»: вытаскивает у игрока ${target.name} особую карту.`);
+      return;
+    case "lucky": {
+      const pool = Object.keys(SPECIALS).filter((x) => x !== k);
+      p.special = { k: pool[rand(pool.length)], used: false };
+      log(g, `${p.name} тянет «Счастливый билет» и получает новую особую карту.`);
+      return;
+    }
+    default:
+      throw fail("Неизвестная особая карта");
   }
   p.special.used = true;
 }
@@ -468,7 +722,7 @@ function botsPending(g) {
 export function nextWake(g) {
   if (g.phase === "over") return null;
   let t = g.deadline ?? Infinity;
-  if (botsPending(g).length || (g.phase === "talk" && alive(g).every((p) => p.bot))) t = Math.min(t, g.phaseAt + BOT_DELAY);
+  if (botsPending(g).length || (g.phase === "talk" && (alive(g).every((p) => p.bot) || byId(g, g.speaker)?.bot))) t = Math.min(t, g.phaseAt + BOT_DELAY);
   return t === Infinity ? null : t;
 }
 // Выполняет всё, что «созрело» к моменту now. Возвращает true, если что-то изменилось.
@@ -486,10 +740,12 @@ export function tick(g, now = Date.now()) {
       }
       // Если в подвале остались одни боты — обсуждать им нечего.
       if (g.phase === "talk" && phase === "talk" && alive(g).every((p) => p.bot)) endTalk(g, now);
+      // Говорящий вышел из игры (его место занял бот) — слово следующему.
+      else if (g.phase === "talk" && phase === "talk" && byId(g, g.speaker)?.bot) nextSpeaker(g, now);
     }
     if (g.phase === phase && g.deadline != null && now >= g.deadline) {
       if (phase === "reveal") endReveal(g, now);
-      else if (phase === "talk") endTalk(g, now);
+      else if (phase === "talk") nextSpeaker(g, now);
       else if (phase === "vote") endVote(g, now);
       else if (phase === "result") endResult(g, now);
     }
@@ -517,6 +773,8 @@ export function view(g, pid) {
     phaseAt: g.phaseAt,
     deadline: g.deadline,
     talkMs: g.talkMs,
+    speaker: g.speaker || null,
+    queue: g.queue || [],
     only: g.only,
     result: g.result,
     epilogue: g.epilogue,
@@ -548,7 +806,8 @@ export function view(g, pid) {
         immune: g.immune[q.id] === g.round,
         double: g.double[q.id] === g.round,
         cards,
-        special: mine || q.special.used || over ? { k: q.special.k, used: q.special.used } : null,
+        muted: fx(g, "mute", q.id),
+        special: mine || q.special.used || over || me?.spied?.includes(q.id) ? { k: q.special.k, used: q.special.used, stolen: !!q.special.stolen } : null,
       };
     }),
   };

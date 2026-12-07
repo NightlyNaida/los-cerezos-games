@@ -1,18 +1,18 @@
-// Комнаты онлайн-игры «БАБАХ!». Чистая логика без node:http —
+// Комнаты онлайн-игры «Носок судьбы» (бывший «БАБАХ!»). Чистая логика без node:http —
 // server.mjs только переводит HTTP-запросы в вызовы rooms.handle().
 import {
   newGame, act, botAction, botWantsNope, resolvePending, view, note, freeAvatar, validAvatar,
   MAX_PLAYERS, MIN_PLAYERS, NOPE_MS,
 } from "../public/babah-game.mjs";
 
-export const TURN_MS = 45_000; // ход человека: потом тянет карту автоматически
+export const TURN_MS = 45_000; // ход человека: потом карту сыграют за него
 export const CHOICE_MS = 25_000; // выбор карты для «Дай-ка» и место для Петарды
 export const BOT_MS = 1_400; // пауза перед ходом бота
 export const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
 export const MAX_ROOMS = 1000;
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const BOT_NAMES = ["Бот Щекастик", "Бот Зёрнышко", "Бот Фитилёк", "Бот Пушок", "Бот Бублик-Бум", "Бот Семечка"];
+const BOT_NAMES = ["Бот Сёма", "Бот Лёха", "Бот Варя", "Бот Тоха", "Бот Зина", "Бот Колян"];
 
 function seatAvatar(room, wanted, except) {
   const taken = room.seats.filter((s) => s !== except).map((s) => s.avatar);
@@ -109,7 +109,7 @@ export class Rooms {
     };
     const startGame = () => {
       if (room.seats.length < MIN_PLAYERS) throw bad("Нужно хотя бы двое — позовите друга или добавьте бота", 409);
-      room.game = newGame(room.seats, { dealer: room.dealer++ });
+      room.game = newGame(room.seats, { dealer: room.dealer++, loser: room.game?.loser });
       room.game.tallied = false;
     };
     switch (action) {

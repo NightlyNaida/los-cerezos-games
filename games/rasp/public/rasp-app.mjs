@@ -113,7 +113,16 @@ function header(tag = "", exit = "", inGame = false) {
   </div></header>`;
 }
 
+// Своя аватарка из профиля платформы (если есть — выбирать персонажа не нужно).
+const profileFace = () => {
+  try {
+    return localStorage.getItem("msc:profile-avatar");
+  } catch {
+    return null;
+  }
+};
 function avatarPicker(sel, taken = []) {
+  if (profileFace()) return `<p class="muted">Вместо наколки за столом будет твоя аватарка из профиля.</p>`;
   const usedCh = new Set(taken.map((a) => a?.ch));
   const usedCol = new Set(taken.map((a) => a?.color));
   return `<div class="picker">
@@ -268,6 +277,9 @@ function renderLobby(d) {
       ${mine ? `<section class="panel"><h2>Твоя наколка</h2><p class="muted">У каждого своя — занятые недоступны.</p>${avatarPicker(mine.avatar || S.avatar, taken)}</section>` : ""}
     </main>`;
 }
+
+// Пришли личные аватарки игроков из профиля платформы — перерисовать.
+addEventListener("lc:faces", () => render());
 
 function practiceCtx() {
   return { G: view(S.practice.g, "me"), you: "me", host: "me", online: false, key: "practice", tag: "С ботами", tally: S.practice.tally || {} };
@@ -430,6 +442,7 @@ function trackMyTurn(ctx, myTurn) {
 }
 
 function renderTable(ctx) {
+  window.dispatchEvent(new CustomEvent("lc:game", { detail: { game: "rasp", key: ctx.key, you: ctx.you, view: ctx.G } })); // достижения и аватарки платформы
   const { G, you } = ctx;
   const me = G.players.find((p) => p.id === you);
   const current = G.players.find((p) => p.id === G.turn);

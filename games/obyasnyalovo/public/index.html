@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#e0476a" />
+    <meta property="og:title" content="Объяснялово" />
+    <meta property="og:description" content="Объясни слово — словами, жестами, рисунком или эмодзи. Игра для компании по ссылке." />
+    <title>Объяснялово</title>
+    <link rel="icon" href="favicon.svg" />
+    <link rel="stylesheet" href="ob.css" />
+    <link rel="stylesheet" href="/platform/nav.css" />
+    <script src="/platform/theme.mjs"></script>
+    <script type="module" src="ob-app.mjs"></script>
+    <script type="module" src="/platform/nav.mjs" data-game="obyasnyalovo"></script>
+  </head>
+  <body>
+    <div id="app"><p class="loading">Загрузка…</p></div>
+    <dialog id="dlg"></dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

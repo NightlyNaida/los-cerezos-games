@@ -26,6 +26,7 @@ export const GAMES = {
   rasp: { name: "Распиздяй", icon: "🂠", shape: "shield", enamel: "#2d4f86" },
   babah: { name: "Носок судьбы", icon: "🧦", shape: "burst", enamel: "#6a3fb0" },
   podval: { name: "ПОДВАЛ", icon: "☢️", shape: "octagon", enamel: "#6b5a12" },
+  obyasnyalovo: { name: "Объяснялово", icon: "🗣️", shape: "bubble", enamel: "#b0304f" },
 };
 
 export const STATS = {
@@ -107,6 +108,17 @@ export const STATS = {
   "podval.lot": "add",
   "podval.firstOut": "add",
   "podval.crowd": "max",
+
+  "obyasnyalovo.played": "add",
+  "obyasnyalovo.won": "add",
+  "obyasnyalovo.guessed": "add",
+  "obyasnyalovo.explained": "add",
+  "obyasnyalovo.drawn": "add",
+  "obyasnyalovo.shown": "add",
+  "obyasnyalovo.emoji": "add",
+  "obyasnyalovo.three": "add",
+  "obyasnyalovo.skip": "add",
+  "obyasnyalovo.streak": "max",
 };
 
 const a = (game, id, tier, icon, name, desc, stat, goal) => ({ id: game + "." + id, game, tier, icon, name, desc, stat, goal });
@@ -120,7 +132,7 @@ export const ACHIEVEMENTS = [
   { ...a("all", "hundred", 3, "", "Стаж: 4 уровень", "Профилю исполнилось 100 дней", "all.days", 100), service: 4 },
   { ...a("all", "twohundred", 3, "", "Стаж: 5 уровень", "Профилю исполнилось 200 дней", "all.days", 200), service: 5 },
   { ...a("all", "year", 4, "", "Стаж: 6 уровень", "Профилю исполнился год", "all.days", 365), service: 6 },
-  a("all", "tried6", 3, "🗺️", "Попробовал всё", "Сыграть хотя бы раз во все 6 игр", "all.tried", 6),
+  a("all", "tried6", 3, "🗺️", "Попробовал всё", "Сыграть хотя бы раз в 6 разных игр", "all.tried", 6),
   a("all", "played10", 1, "🎮", "Разогрев", "Сыграть 10 партий на сайте (в любые игры)", "all.played", 10),
   a("all", "played50", 2, "🕹️", "Завсегдатай", "Сыграть 50 партий на сайте", "all.played", 50),
   a("all", "played100", 3, "🔥", "Игроман", "Сыграть 100 партий на сайте", "all.played", 100),
@@ -231,12 +243,29 @@ export const ACHIEVEMENTS = [
   a("podval", "special", 2, "🃏", "Козырь в рукаве", "Сыграть 5 особых карт", "podval.special", 5),
   a("podval", "expose", 1, "📁", "Компромат", "Достать компромат на соперника", "podval.expose", 1),
   a("podval", "crowd", 3, "🏚️", "Битком", "Доиграть партию на 10 и больше игроков", "podval.crowd", 10),
+
+  // ---------- Объяснялово ----------
+  a("obyasnyalovo", "first", 1, "🗣️", "Язык без костей", "Доиграть партию до конца", "obyasnyalovo.played", 1),
+  a("obyasnyalovo", "win", 1, "🏆", "Первым на финише", "Выиграть партию", "obyasnyalovo.won", 1),
+  a("obyasnyalovo", "played25", 2, "👥", "Душа вечеринки", "Доиграть 25 партий", "obyasnyalovo.played", 25),
+  a("obyasnyalovo", "win10", 2, "🏅", "Понимаем друг друга", "Выиграть 10 партий", "obyasnyalovo.won", 10),
+  a("obyasnyalovo", "win50", 4, "👑", "Король слов", "Выиграть 50 партий", "obyasnyalovo.won", 50),
+  a("obyasnyalovo", "guess50", 2, "💡", "Догадливый", "Угадать 50 слов", "obyasnyalovo.guessed", 50),
+  a("obyasnyalovo", "guess300", 3, "🧠", "Читаю мысли", "Угадать 300 слов", "obyasnyalovo.guessed", 300),
+  a("obyasnyalovo", "explain100", 2, "📣", "Объяснятор", "Объяснить 100 слов", "obyasnyalovo.explained", 100),
+  a("obyasnyalovo", "streak5", 2, "🔥", "В ударе", "Объяснить 5 слов за один ход", "obyasnyalovo.streak", 5),
+  a("obyasnyalovo", "streak8", 3, "🚀", "Скорострел", "Объяснить 8 слов за один ход", "obyasnyalovo.streak", 8),
+  a("obyasnyalovo", "draw", 2, "✏️", "Художник", "Объяснить рисунком 25 слов", "obyasnyalovo.drawn", 25),
+  a("obyasnyalovo", "gest", 2, "🎭", "Мим", "Объяснить жестами 25 слов", "obyasnyalovo.shown", 25),
+  a("obyasnyalovo", "emoji", 2, "😜", "Говорю смайликами", "Объяснить эмодзи 25 слов", "obyasnyalovo.emoji", 25),
+  a("obyasnyalovo", "three", 3, "3️⃣", "Краткость — сестра таланта", "Объяснить 10 слов, когда можно только три слова", "obyasnyalovo.three", 10),
+  a("obyasnyalovo", "skip", 1, "⏭️", "Пас!", "Пропустить слово", "obyasnyalovo.skip", 1),
 ];
 
 export const ACH_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((x) => [x.id, x]));
 
 // Счётчики, которые отвечают за «сыграно» и «выиграно» в каждой игре (для общих достижений).
-export const PLAY_GAMES = ["monopoly", "flip", "mafia", "rasp", "babah", "podval"];
+export const PLAY_GAMES = ["monopoly", "flip", "mafia", "rasp", "babah", "podval", "obyasnyalovo"];
 
 export const MAX_BADGES = 1; // сколько значков можно выставить рядом с аватаркой (на показ всем)
 

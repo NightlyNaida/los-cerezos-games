@@ -223,4 +223,27 @@ async function monopoly(view, you, mem, out) {
   }
 }
 
-export const RULES = { flip, rasp, babah, podval, mafia, monopoly };
+// ---------- Объяснялово ----------
+// Игра шлёт в view.ev короткие события: w — слово угадано, s — пропуск, t — конец хода, o — финиш.
+const OB_METHOD = { draw: "drawn", gest: "shown", emoji: "emoji", three: "three" };
+function obyasnyalovo(view, you, mem, out) {
+  const meP = view?.players?.find((p) => p.id === you);
+  if (!meP) return;
+  for (const { e } of fresh(mem, view.ev, (e) => e.n, (e) => JSON.stringify(e))) {
+    if (e.k === "w") {
+      if (e.by === you) out.add("guessed");
+      if (e.ex === you) {
+        out.add("explained");
+        if (OB_METHOD[e.m]) out.add(OB_METHOD[e.m]);
+      }
+    }
+    if (e.k === "s" && e.ex === you) out.add("skip");
+    if (e.k === "t" && e.ex === you) out.max("streak", Number(e.got) || 0);
+    if (e.k === "o") {
+      out.add("played");
+      if (e.win === meP.side) out.add("won");
+    }
+  }
+}
+
+export const RULES = { flip, rasp, babah, podval, mafia, monopoly, obyasnyalovo };

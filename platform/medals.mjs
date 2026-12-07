@@ -313,6 +313,21 @@ const GLYPHS = {
   devil: () => [m("M24 38L12 4L42 26Z"), m("M76 38L88 4L58 26Z"), m(C(50, 58, 33)), eo("M32 46L47 53L32 57Z"), eo("M68 46L53 53L68 57Z"), ln("M32 70Q50 86 68 70", 4.5)],
   folder: () => [eo("M6 18H38L46 26H94V86H6Z"), m("M6 38H94L88 86H12Z"), e(R(36, 52, 28, 14, 3)), ln("M42 59H58", 2.5)],
   ruin: () => [m("M10 90V48L50 12L68 28L58 40L70 50L90 44V90Z"), ln("M50 50L44 62L54 70L48 90", 3.5), e(R(22, 58, 14, 14, 1)), e(R(66, 64, 12, 12, 1)), dk("M60 40L70 50L66 54Z")],
+  // Объяснялово
+  pencil: () => [m("M66 8L92 34L36 90L10 92L10 66Z"), eo("M58 16L84 42L76 50L50 24Z"), e("M10 66L36 90L10 92Z"), dk("M10 80L22 92H10Z"), wl("M24 66L62 28", 3)],
+  mask: () => [
+    m("M12 14C36 6 64 6 88 14C92 54 76 84 50 92C24 84 8 54 12 14Z"),
+    dk("M24 40C30 32 40 32 44 42C38 48 30 48 24 40Z"), dk("M76 40C70 32 60 32 56 42C62 48 70 48 76 40Z"),
+    ln("M30 64Q50 80 70 64", 5), e(E(30, 56, 7, 4)), e(E(70, 56, 7, 4)),
+  ],
+  smiley: () => [m(C(50, 50, 42)), e(E(26, 58, 8, 5)), e(E(74, 58, 8, 5)), dk("M30 40C30 30 42 30 42 40Z"), dk("M58 40C58 30 70 30 70 40Z"), dk("M28 58H72C70 76 60 84 50 84C40 84 30 76 28 58Z"), wh(E(36, 20, 12, 5))],
+  bulb: () => [
+    m("M50 6C29 6 16 22 16 40C16 54 26 61 31 72H69C74 61 84 54 84 40C84 22 71 6 50 6Z"), m(R(32, 74, 36, 9, 3)), m(R(36, 85, 28, 9, 4)),
+    e("M50 15C34 15 25 27 25 40C25 50 33 56 37 64H63C67 56 75 50 75 40C75 27 66 15 50 15Z"), ln("M41 64L44 44L50 52L56 44L59 64", 3), wh(E(38, 28, 5, 9), { tr: "rotate(30 38 28)" }),
+  ],
+  megaphone: () => [ml("M32 64L40 90", 10), m("M8 36H28L76 10V90L28 64H8Z"), e(R(13, 41, 13, 18, 2)), e("M34 40L70 21V79L34 60Z"), ln("M84 36Q92 50 84 64", 4), ln("M90 26Q102 50 90 74", 3)],
+  bubble3: () => [m("M14 10H86C90 10 94 14 94 18V64C94 68 90 72 86 72H48L24 92V72H14C10 72 6 68 6 64V18C6 14 10 10 14 10Z"), e(R(14, 18, 72, 46, 6)), tx(50, 42, 40, "3")],
+  skip: () => [m("M8 18L46 50L8 82Z"), m("M44 18L82 50L44 82Z"), m(R(80, 18, 12, 64, 3)), e("M16 34L34 50L16 66Z"), e("M52 34L70 50L52 66Z")],
 };
 
 // Какое достижение — какой фигурой.
@@ -337,6 +352,10 @@ const GLYPH_OF = {
   "podval.first": "radiation", "podval.win": "trophy", "podval.played25": "radio", "podval.win10": "backpack", "podval.win30": "biohazard",
   "podval.inside": "house", "podval.inside10": "bed", "podval.ark": "rocket", "podval.out": "door", "podval.revenge": "devil",
   "podval.firstout": "boot", "podval.lot": "dice", "podval.special": "card", "podval.expose": "folder", "podval.crowd": "ruin",
+  "obyasnyalovo.first": "bubble", "obyasnyalovo.win": "trophy", "obyasnyalovo.played25": "people", "obyasnyalovo.win10": "medalStar",
+  "obyasnyalovo.win50": "crown", "obyasnyalovo.guess50": "bulb", "obyasnyalovo.guess300": "brain", "obyasnyalovo.explain100": "megaphone",
+  "obyasnyalovo.streak5": "flame", "obyasnyalovo.streak8": "rocket", "obyasnyalovo.draw": "pencil", "obyasnyalovo.gest": "mask",
+  "obyasnyalovo.emoji": "smiley", "obyasnyalovo.three": "bubble3", "obyasnyalovo.skip": "skip",
 };
 
 // Эмаль чуть светлее цвета игры — чтобы вставки не тонули в тёмном контуре.

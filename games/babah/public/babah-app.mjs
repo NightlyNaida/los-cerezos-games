@@ -905,7 +905,7 @@ function currentView() {
   return null;
 }
 
-function onHandCard(el) {
+function onHandCard(el, directPlay = false) {
   const ctx = currentView();
   if (!ctx) return;
   const { G, you } = ctx;
@@ -917,11 +917,14 @@ function onHandCard(el) {
   if (G.turn !== you || G.phase !== "play") return toast("Сейчас не ваш ход");
   if (G.pending) return toast("Подождите — сыгранная карта ещё не сработала");
   S.aiming = false;
-  // Повторное нажатие на выбранную карту (или двойной клик) — сыграть её.
-  if (S.sel[0] === id) {
+  // Повторное нажатие на выбранную карту или свайп вверх — сразу сыграть её.
+  if (directPlay || S.sel[0] === id) {
+    S.sel = [id];
     const k = selectionKind(G);
     if (k && !k.bad) return playSelected();
-    toast("Носок играют, только когда больше нечем");
+    S.sel = [];
+    render();
+    return toast("Носок играют, только когда больше нечем");
   }
   S.sel = S.sel[0] === id ? [] : [id];
   render();
@@ -1054,7 +1057,57 @@ const handlers = {
   aim: (b) => playSelected(b.dataset.id),
 };
 
+// Свайп/слайд карты вверх на телефоне (и мышкой) — сразу кладёт карту на стол.
+let drag = null;
+let suppressClickUntil = 0;
+document.addEventListener("pointerdown", (e) => {
+  if (e.button && e.button !== 0) return;
+  const card = e.target.closest("#app .hand [data-cid]");
+  if (!card) return;
+  drag = { el: card, x0: e.clientX, y0: e.clientY, dy: 0, dragging: false, pid: e.pointerId, t0: Date.now() };
+});
+document.addEventListener(
+  "pointermove",
+  (e) => {
+    if (!drag || e.pointerId !== drag.pid) return;
+    const dx = e.clientX - drag.x0;
+    const dy = e.clientY - drag.y0;
+    if (!drag.dragging) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+        drag = null;
+        return;
+      }
+      if (dy < -12 && Math.abs(dy) > Math.abs(dx)) drag.dragging = true;
+      else return;
+    }
+    e.preventDefault();
+    drag.dy = Math.max(-140, Math.min(0, dy));
+    drag.el.style.transition = "none";
+    drag.el.style.zIndex = "20";
+    drag.el.style.transform = `translateY(${drag.dy}px) scale(1.06)`;
+    drag.el.classList.toggle("throw-ready", drag.dy <= -42);
+  },
+  { passive: false },
+);
+function endDrag(e) {
+  if (!drag || (e.pointerId != null && e.pointerId !== drag.pid)) return;
+  const d = drag;
+  drag = null;
+  if (!d.dragging) return;
+  suppressClickUntil = Date.now() + 260;
+  const fastSwipe = d.dy <= -28 && Date.now() - d.t0 < 280;
+  const ok = d.dy <= -42 || fastSwipe;
+  d.el.style.transition = "";
+  d.el.style.zIndex = "";
+  d.el.style.transform = "";
+  d.el.classList.remove("throw-ready");
+  if (ok) onHandCard(d.el, true);
+}
+document.addEventListener("pointerup", endDrag);
+document.addEventListener("pointercancel", endDrag);
+
 document.addEventListener("click", (e) => {
+  if (Date.now() < suppressClickUntil) return;
   const handCard = e.target.closest("#app .hand [data-cid]");
   if (handCard) return onHandCard(handCard);
   const b = e.target.closest("[data-do]");

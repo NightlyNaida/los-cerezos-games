@@ -182,11 +182,13 @@ input, select {
 }
 .c-text {
   position: relative; z-index: 2;
-  align-self: stretch; margin: 0 0.32em 0.32em; padding: 0.22em 0.38em 0.24em 0.84em;
-  background: repeating-linear-gradient(180deg, rgba(255, 253, 246, 0.94) 0 1.06em, rgba(181, 205, 234, 0.92) 1.06em calc(1.06em + 1px)) 0 0.2em, rgba(255, 253, 246, 0.94);
+  align-self: stretch; margin: 0 0.32em 0.32em; padding: 0.24em 0.38em 0.24em 0.82em;
+  height: 3.9em; display: flex; align-items: center;
+  background: repeating-linear-gradient(180deg, rgba(255, 253, 246, 0.94) 0 1.04em, rgba(181, 205, 234, 0.92) 1.04em calc(1.04em + 1px)) 0 0.22em, rgba(255, 253, 246, 0.94);
   border: 2px solid rgba(28, 18, 16, 0.92); border-radius: 5px; transform: rotate(0.4deg);
   box-shadow: 0 0.14em 0 rgba(28, 18, 16, 0.38);
-  color: #1c1210; text-align: left; font-size: 0.62em; line-height: 1.06em; font-weight: 700;
+  color: #1c1210; text-align: left; font-size: 0.58em; line-height: 1.04em; font-weight: 700;
+  overflow: hidden;
 }
 .c-text::before { content: ""; position: absolute; left: 0.52em; top: 0; bottom: 0; width: 1.5px; background: #e5483a; opacity: 0.8; }
 .c-joke { display: block; font-weight: 500; opacity: 0.75; }
@@ -440,11 +442,13 @@ body.shake #app { animation: shake 0.5s 2; }
   .card.xs { --w: 18px; }
   .fan .card { margin-left: -9px; }
   .center { grid-template-columns: auto 1fr auto; padding: 0.6rem; gap: 0.5rem; min-height: 0; border-radius: 18px; }
-  .pile .card.lg { --w: 88px; }
+  .pile .card.lg { --w: 112px; }
   .event { font-size: 0.85rem; }
   .pending { font-size: 0.9rem; }
-  .card.md { --w: 100px; }
-  .hand { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; gap: 0.4rem; }
+  .card.md { --w: 122px; }
+  .hand { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; gap: 0.45rem; padding: 22px 8px 10px; touch-action: pan-x; }
+  .hand .card { touch-action: pan-x; user-select: none; -webkit-user-select: none; }
+  .hand .card.throw-ready { box-shadow: 0 0 0 3px #4ade80, 0 12px 24px rgba(0, 0, 0, 0.55); }
   .fan .card.xs { --w: 18px; }
   .fan .card { margin-left: -9px; }
   .seat-name b { font-size: 1rem; }
@@ -466,7 +470,7 @@ body.shake #app { animation: shake 0.5s 2; }
   .turns { font-size: 0.75rem; padding: 0 0.25rem; }
   .seat.turn { outline-width: 3px; }
   .center { padding: 0.5rem; }
-  .pile .card.lg { --w: 80px; }
+  .pile .card.lg { --w: 112px; }
   .mid { gap: 0.4rem; }
 }
 @media (max-width: 420px) {

@@ -504,6 +504,15 @@ function flyInto(el, from) {
     duration: FLY_MS, easing: "cubic-bezier(.3,.7,.3,1)",
   });
 }
+function highlightNewCards(old, fromRect) {
+  document.querySelectorAll("#app .hand [data-cid]").forEach((cardEl) => {
+    if (!old.rects[cardEl.dataset.cid]) {
+      cardEl.classList.add("just-got");
+      setTimeout(() => cardEl.classList.remove("just-got"), 2200);
+      if (fromRect) flyInto(cardEl, fromRect);
+    }
+  });
+}
 function animateMove(mv, old, you, G) {
   const deckEl = $("#app .deck .card");
   if (mv.kind === "boom") boomFx(G.players.find((p) => p.id === mv.by)?.name);
@@ -518,6 +527,7 @@ function animateMove(mv, old, you, G) {
     } else if (mv.kind === "swapAll") {
       flyGhost(backHtml("lg"), old.seats[mv.by], old.seats[mv.to], 0);
       flyGhost(backHtml("lg"), old.seats[mv.to], old.seats[mv.by], 90);
+      highlightNewCards(old, old.seats[mv.to === you ? mv.by : mv.to]);
     } else if (mv.kind === "pass") {
       const ring = G.players.filter((p) => !p.out);
       const step = G.dir === -1 ? -1 : 1;
@@ -525,6 +535,7 @@ function animateMove(mv, old, you, G) {
         const next = ring[(i + step + ring.length) % ring.length];
         flyGhost(backHtml("lg"), old.seats[ring[i].id], old.seats[next.id], i * 45);
       }
+      highlightNewCards(old, old.seats[mv.by] || old.discard);
     }
     return;
   }

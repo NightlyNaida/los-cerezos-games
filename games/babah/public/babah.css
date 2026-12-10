@@ -308,6 +308,11 @@ button.card { cursor: pointer; touch-action: manipulation; }
 .hand .card { transition: transform 0.15s; }
 .hand.active .card:hover { transform: translateY(-8px); }
 .hand .card.sel { transform: translateY(-16px); outline: 4px solid var(--accent2); outline-offset: 2px; }
+.hand .card.just-got { animation: justGot 2.2s ease-out; }
+@keyframes justGot {
+  0%, 35% { box-shadow: 0 0 0 4px #ffd54f, 0 0 26px rgba(255, 213, 79, 0.85); }
+  100% { box-shadow: 0 calc(var(--w) * 0.035) 0 rgba(28, 18, 16, 0.85), inset 0 0 0 2px rgba(255, 255, 255, 0.22); }
+}
 
 /* ---------- Диалоги ---------- */
 dialog {

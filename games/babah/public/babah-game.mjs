@@ -37,7 +37,7 @@ export const CARDS = {
   roach: { name: "Таракан на столе", emoji: "🪳", target: "active", give: true, text: "Паника на кухне: подкинь выбранному игроку любую карту из руки, а следующий пропускает ход." },
   balcony: { name: "Заперли на балконе", emoji: "🥶", target: "active", text: "Вышел в тапках на мороз: выбранный игрок пропускает 2 следующих хода подряд." },
   printer: { name: "Принтер зажевал курсач", emoji: "🖨️", target: "active", text: "Все активные игроки сбрасывают по 1 случайной карте (не носку), кроме выбранного — он тянет 2 карты." },
-  lift: { name: "Застрял в лифте", emoji: "🛗", target: "any", text: "Если цель уже ушла на пару — возвращается с 1 картой; если в общаге — меняетесь 2 случайными картами." },
+  lift: { name: "Застрял в лифте", emoji: "🛗", target: "any", text: "Если цель уже ушла на пару — возвращается с 2 картами; если в общаге — меняетесь 2 случайными картами." },
   // ---------- 18+ ----------
   lady: { name: "Проснулся не один", emoji: "💋", adult: true, text: "Рядом девушка лёгкого поведения. Ушла под утро и прихватила 2 твои случайные карты (носки не взяла)." },
   morning: { name: "Утренняя бодрость", emoji: "🍆", adult: true, text: "Встал раньше всех — и не только ты. Сыграй ещё 2 карты подряд." },
@@ -363,7 +363,7 @@ function resolve(g, pd) {
     case "lift": {
       if (!target) break;
       if (returnFromClass(g, target, `${target.name} застревает в лифте и возвращается в общагу!`)) {
-        log(g, drawText(target, 1, draw(g, target, 1)));
+        log(g, drawText(target, 2, draw(g, target, 2)));
       } else {
         const mine = [takeRandom(by), takeRandom(by)].filter(Boolean);
         const theirs = [takeRandom(target), takeRandom(target)].filter(Boolean);

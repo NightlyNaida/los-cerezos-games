@@ -165,6 +165,9 @@ input, select {
 .k-draft .c-art .ham-img { --img-y: -3%; --img-s: 1.22; }
 .k-undies .c-art .ham-img { --img-y: 1.5%; --img-s: 1.18; }
 .k-keys .c-art .ham-img { --img-y: 4%; --img-s: 1.16; }
+.k-massage .c-art .ham-img { --img-y: -9.5%; --img-s: 1.22; }
+.k-printer .c-art .ham-img { --img-y: -8.5%; --img-s: 1.2; }
+.k-exam .c-art .ham-img { --img-y: -9.5%; --img-s: 1.22; }
 .c-title {
   position: relative; z-index: 2;
   width: auto; max-width: 92%; margin-top: 0.32em; padding: 0.26em 0.62em 0.22em;

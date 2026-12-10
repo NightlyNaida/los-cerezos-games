@@ -11,6 +11,8 @@ const IMG_CARDS = new Set([
   "sock", "dump", "beer", "keys", "sleep", "door", "bags", "pass",
   "peek", "draft", "nope", "wash", "lady", "morning", "shower", "undies",
   "blind", "oops", "mom", "walls",
+  "koma", "doshik", "wifi", "exam", "fridge", "alarm", "kettle", "roach",
+  "balcony", "printer", "lift", "ex", "massage",
 ]);
 
 function cardUrl(k) {

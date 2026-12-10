@@ -112,8 +112,8 @@ input, select {
   border-radius: 50%; background: var(--ac); border: 3px solid var(--line);
   font-size: calc(var(--s) * 0.52); line-height: 1; text-align: center;
 }
-.ava.big { --s: 64px; }
-.seat .ava { --s: 54px; }
+.ava.big { --s: 74px; }
+.seat .ava { --s: 62px; }
 .ava.sm { --s: 32px; border-width: 2px; }
 
 /* Лобби */
@@ -194,9 +194,9 @@ input, select {
 .c-joke { display: block; font-weight: 500; opacity: 0.75; }
 
 /* Размеры и рубашки */
-.card.sm { --w: 62px; }
-.card.md { --w: clamp(112px, 8.4vw, 172px); }
-.card.lg { --w: 100px; }
+.card.sm { --w: 68px; }
+.card.md { --w: clamp(128px, min(11.5vw, 17vh), 200px); }
+.card.lg { --w: 115px; }
 .card.xs { --w: 24px; border-width: 2px; box-shadow: none; }
 .card.sm .c-text, .card.xs .c-text { display: none; }
 .card.sm .c-title { font-size: 0.85em; }
@@ -222,11 +222,11 @@ input, select {
 button.card { cursor: pointer; touch-action: manipulation; }
 
 /* ---------- Стол ---------- */
-.table { max-width: 1560px; margin: 0 auto; padding: 0.8rem; display: flex; flex-direction: column; gap: 0.8rem; }
-.opps { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; }
+.table { width: min(1720px, 98%); max-width: 1720px; min-height: calc(100vh - 64px); margin: 0 auto; padding: 0.65rem 1.2rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.65rem; }
+.opps { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
 .seat {
-  background: var(--panel); border: 3px solid var(--line); border-radius: 16px; padding: 0.5rem 0.6rem;
-  min-width: 230px; flex: 0 1 290px; box-shadow: var(--shadow); transition: transform 0.2s;
+  background: var(--panel); border: 3px solid var(--line); border-radius: 18px; padding: 0.45rem 0.75rem;
+  min-width: 250px; flex: 0 1 330px; box-shadow: var(--shadow); transition: transform 0.2s;
 }
 .seat.turn { background: #fff1b8; outline: 4px solid var(--accent2); outline-offset: 1px; }
 :root[data-theme="dark"] .seat.turn { background: #5a4220; }
@@ -238,26 +238,26 @@ button.card { cursor: pointer; touch-action: manipulation; }
 @keyframes aim { to { box-shadow: 0 0 0 6px rgba(232, 68, 46, 0.35); } }
 .seat-head { display: flex; align-items: center; gap: 0.5rem; }
 .seat-name { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.seat-name b { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.seat-name small { color: var(--muted); }
+.seat-name b { font-size: 1.28rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat-name small { color: var(--muted); font-size: 0.95rem; }
 .turns {
   background: var(--accent); color: #fff; border-radius: 10px; padding: 0.05rem 0.4rem;
   font-weight: 900; border: 2px solid var(--line);
 }
-.fan { display: flex; padding-left: 14px; margin-top: 0.4rem; min-height: 50px; align-items: center; }
-.fan .card { margin-left: -14px; }
-.fan .card.xs { --w: 34px; }
+.fan { display: flex; padding-left: 16px; margin-top: 0.25rem; min-height: 48px; align-items: center; }
+.fan .card { margin-left: -16px; }
+.fan .card.xs { --w: clamp(32px, 3.6vh, 44px); }
 .more { margin-left: 0.3rem; font-weight: 700; color: var(--muted); }
 .seat-foot { min-height: 1.1em; font-size: 0.85rem; }
 
 .center {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem;
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1.4rem;
   background: radial-gradient(ellipse at center, var(--felt), var(--felt2));
-  border: 4px solid var(--line); border-radius: 26px; padding: 1.2rem 2rem; min-height: clamp(220px, 17vw, 330px);
+  border: 4px solid var(--line); border-radius: 28px; padding: 1rem 2.4rem; min-height: clamp(230px, 27vh, 410px); flex: 1; max-height: 440px;
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.3), var(--shadow); color: #fff;
 }
 .pile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; background: none; border: 0; padding: 0; color: #fff; }
-.pile .card.lg { --w: clamp(110px, 8.6vw, 170px); }
+.pile .card.lg { --w: clamp(130px, min(11.5vw, 17vh), 196px); }
 .deck:not(:disabled) .card { animation: breathe 1.6s infinite ease-in-out; }
 .deck:not(:disabled):hover .card { transform: translateY(-5px) rotate(-3deg); }
 .deck:disabled { cursor: default; }
@@ -268,11 +268,11 @@ button.card { cursor: pointer; touch-action: manipulation; }
 }
 .pile-label { font-weight: 800; text-shadow: 1px 1px 0 var(--line); }
 .mid { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-align: center; min-width: 0; }
-.event { font-weight: 700; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5); font-size: 1.2rem; }
+.event { font-weight: 700; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5); font-size: 1.35rem; }
 
 .pending {
   background: #fff8e6; color: #2b1d12; border: 3px solid var(--line); border-radius: 16px;
-  padding: 0.7rem 1rem; width: min(100%, 560px); font-size: 1.1rem; display: flex; flex-direction: column; gap: 0.45rem; box-shadow: var(--shadow);
+  padding: 0.8rem 1.15rem; width: min(100%, 640px); font-size: 1.2rem; display: flex; flex-direction: column; gap: 0.45rem; box-shadow: var(--shadow);
 }
 .pending.noped { background: #ffd6df; }
 .pbar { height: 10px; border-radius: 99px; background: rgba(0, 0, 0, 0.15); overflow: hidden; border: 2px solid var(--line); }
@@ -282,14 +282,14 @@ button.card { cursor: pointer; touch-action: manipulation; }
 @keyframes wiggle { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
 
 .peek { display: flex; align-items: flex-end; gap: 0.45rem; background: rgba(0, 0, 0, 0.25); padding: 0.45rem 0.65rem; border-radius: 14px; flex-wrap: wrap; justify-content: center; }
-.peek .card.sm { --w: 78px; }
+.peek .card.sm { --w: 92px; }
 .peek > span { font-weight: 800; align-self: center; }
 @media (max-width: 600px) { .peek > span { flex-basis: 100%; text-align: center; } .peek { gap: 0.3rem; padding: 0.3rem 0.5rem; } }
 .pk { display: flex; flex-direction: column; align-items: center; }
 .pk small { font-weight: 900; }
 
 /* Моя панель */
-.me { background: var(--panel); border: 3px solid var(--line); border-radius: 20px; padding: 0.7rem; box-shadow: var(--shadow); }
+.me { background: var(--panel); border: 3px solid var(--line); border-radius: 22px; padding: 0.55rem 0.95rem; box-shadow: var(--shadow); }
 .me.turn { outline: 4px solid var(--accent2); }
 .me.fresh { animation: pulse 1s 3; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(240, 138, 36, 0.4), var(--shadow); } }
@@ -303,7 +303,7 @@ button.card { cursor: pointer; touch-action: manipulation; }
 }
 .your-turn.fresh { animation: pop 0.5s 3 alternate; }
 @keyframes pop { to { transform: rotate(-6deg) scale(1.2); } }
-.hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; padding: 1.3rem 0.3rem 0.6rem; margin-top: 0.3rem; }
+.hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; padding: 0.95rem 0.3rem 0.35rem; margin-top: 0.15rem; }
 .slot { flex: none; }
 .hand .card { transition: transform 0.15s; }
 .hand.active .card:hover { transform: translateY(-8px); }
@@ -434,7 +434,7 @@ body.shake #app { animation: shake 0.5s 2; }
   .modes, .lobby-grid { grid-template-columns: 1fr; }
   .hero-cards { justify-content: center; width: 100%; }
   .hc .card { --w: 82px; }
-  .table { padding: 0.5rem; gap: 0.5rem; }
+  .table { width: 100%; min-height: 0; padding: 0.5rem; gap: 0.5rem; justify-content: flex-start; }
   .opps { gap: 0.35rem; }
   .seat { min-width: 0; flex: 1 1 140px; max-width: none; padding: 0.35rem 0.45rem; }
   .seat .ava { --s: 36px; }

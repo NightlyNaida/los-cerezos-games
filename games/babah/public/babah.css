@@ -424,6 +424,11 @@ body.shake #app { animation: shake 0.5s 2; }
 @media (max-width: 760px) {
   .lbl, .home-link, .tag { display: none; }
   .bar-in { padding: 0.3rem 0.5rem; gap: 0.1rem; }
+  .brand { padding: 0.15rem 0.25rem; gap: 0.25rem; }
+  .brand .mark { font-size: 1.25rem; }
+  .brand-text { font-size: 1.05rem; }
+  .bar .quiet { padding: 0.3rem 0.35rem; }
+  .hb svg, .icon svg { width: 18px; height: 18px; }
   .modes, .lobby-grid { grid-template-columns: 1fr; }
   .hero-cards { justify-content: center; width: 100%; }
   .hc .card { --w: 82px; }

@@ -3,7 +3,7 @@ import {
   newGame, act, botAction, botWantsNope, resolvePending, view, freeAvatar, validAvatar,
   CARDS, AVATARS, AVATAR_COLORS, MAX_PLAYERS, NOPE_MS, cardName,
 } from "./babah-game.mjs";
-import { CARD_ART, CARD_BACK } from "./babah-art.mjs";
+import { CARD_ART, CARD_BACK, CARD_SOCK_URL } from "./babah-art.mjs";
 
 const API = "/api/babah";
 const TITLE = "Носок судьбы";
@@ -138,7 +138,7 @@ function cardHtml(c, { cls = "", button = false, attrs = "" } = {}) {
   const tag = button ? "button" : "div";
   const art = CARD_ART[c.k] || "";
   return `<${tag} class="card k-${c.k} ${info.adult ? "adult" : ""} ${cls}" data-cid="${c.id}" title="${esc(info.name)} — ${esc(info.text)}" ${attrs}>
-    <span class="c-title">${esc(info.name)}</span>${info.adult ? `<span class="c-adult">18+</span>` : ""}
+    <span class="c-title">${esc(info.name)}</span>
     <span class="c-art">${art}</span>
     <span class="c-text">${esc(info.text)}${info.joke ? `<i class="c-joke">${esc(info.joke)}</i>` : ""}</span>
   </${tag}>`;
@@ -210,7 +210,7 @@ function renderHome() {
         <div class="hero-text">
           <h1>${TITLE}</h1>
           <p>Утро в общаге, все собираются на пару. Каждый ход — одна карта: подкидывай соседям хлам, отправляй их за пивом и отмазывайся.
-          Скинул все карты — ушёл на пару. Кто уронит <b>Дырявый носок</b> или останется в общаге последним — проиграл. 2–6 игроков, 18+.</p>
+          Скинул все карты — ушёл на пару. Кто уронит <b>Дырявый носок</b> или останется в общаге последним — проиграл. 2–6 игроков.</p>
         </div>
         <div class="hero-cards">${demo.map((c, i) => `<div class="hc" style="--i:${i}">${cardHtml(c)}</div>`).join("")}</div>
       </section>
@@ -354,7 +354,7 @@ function renderTable(ctx) {
     const aimable = S.aiming && !p.lost && (S.aimAny || !p.safe);
     return `<div class="seat ${p.id === G.turn && !over ? "turn" : ""} ${p.out && p.id !== G.winner ? "is-out" : ""} ${p.id === G.winner ? "winner" : ""} ${aimable ? "aim" : ""}" data-seat="${p.id}" ${aimable ? `data-do="aim" data-id="${p.id}"` : ""}>
       <div class="seat-head">${avatarHtml(p.avatar)}
-        <div class="seat-name"><b>${esc(p.name)}</b><small>${p.lost ? "🧦 проиграл" : p.safe ? "🎓 ушёл на пару" : cardsWord(p.count)}${p.skip && !p.out ? " · 😴 пропустит ход" : ""}</small></div>
+        <div class="seat-name"><b>${esc(p.name)}</b><small>${p.lost ? "🧦 проиграл" : p.safe ? "🎓 ушёл на пару" : cardsWord(p.count)}${p.skip && !p.out ? ` · 😴 пропустит ${p.skip > 1 ? `${p.skip} хода` : "ход"}` : ""}</small></div>
         ${p.id === G.turn && G.turnsLeft > 1 && !over ? `<span class="turns" title="Ходов подряд">×${G.turnsLeft}</span>` : ""}
       </div>
       <div class="fan">${p.out ? "" : Array.from({ length: n }, () => backHtml("xs")).join("")}${p.count > n ? `<span class="more">+${p.count - n}</span>` : ""}</div>
@@ -449,8 +449,17 @@ function renderTable(ctx) {
   } else closeDialog("result");
 }
 
-const ORDER = ["nope", "dump", "undies", "beer", "oops", "keys", "sleep", "mom", "door", "bags", "blind", "shower", "lady", "morning", "pass", "draft", "walls", "peek", "wash", "sock"];
-const order = (k) => ORDER.indexOf(k);
+const ORDER = [
+  "nope", "dump", "undies", "roach", "streamer", "beer", "oops", "keys", "lift",
+  "koma", "fridge", "sleep", "wifi", "balcony", "mom", "ex", "door", "kettle",
+  "bags", "blind", "tinder", "strip", "shower", "lady", "crush", "doshik", "exam",
+  "morning", "barista", "massage", "pass", "alarm", "draft", "printer", "cheer",
+  "walls", "secretary", "peek", "wash", "tutor", "nurse", "sock",
+];
+const order = (k) => {
+  const i = ORDER.indexOf(k);
+  return i < 0 ? 999 : i;
+};
 
 // ---------- Полёт карт и эффекты ----------
 const FLY_MS = 600;
@@ -504,7 +513,19 @@ function animateMove(mv, old, you, G) {
     return;
   }
   if (mv.card == null) {
-    if (mv.kind === "insert") flyGhost(backHtml("lg"), old.seats[mv.by], deckEl?.getBoundingClientRect());
+    if (mv.kind === "insert") {
+      flyGhost(backHtml("lg"), old.seats[mv.by], deckEl?.getBoundingClientRect());
+    } else if (mv.kind === "swapAll") {
+      flyGhost(backHtml("lg"), old.seats[mv.by], old.seats[mv.to], 0);
+      flyGhost(backHtml("lg"), old.seats[mv.to], old.seats[mv.by], 90);
+    } else if (mv.kind === "pass") {
+      const ring = G.players.filter((p) => !p.out);
+      const step = G.dir === -1 ? -1 : 1;
+      for (let i = 0; i < ring.length; i++) {
+        const next = ring[(i + step + ring.length) % ring.length];
+        flyGhost(backHtml("lg"), old.seats[ring[i].id], old.seats[next.id], i * 45);
+      }
+    }
     return;
   }
   const el = $(`#app [data-cid="${mv.card}"]`);
@@ -523,13 +544,20 @@ function animateMove(mv, old, you, G) {
   flyGhost(showFace ? old.html[mv.card] : backHtml("lg"), from, old.seats[receiver] || $(`#app [data-seat="${receiver}"] .ava`)?.getBoundingClientRect());
 }
 function boomFx(name) {
-  noise("boom");
-  fxLayer.innerHTML = `<div class="boom"><span>ПОЗОР!</span><small>${esc(name || "")} остаётся с дырявым носком 🧦</small></div>`;
+  tone([311, 293, 277, 233], "sawtooth", 0.22, 0.08);
+  fxLayer.innerHTML = `<div class="sock-shame">
+    <div class="shame-fog"></div>
+    <div class="shame-stage">
+      <div class="shame-badge"><img src="${CARD_SOCK_URL}" alt="" /></div>
+      <span class="shame-title">ФУУУ! ПОЗОР!</span>
+      <small class="shame-sub">${esc(name || "")} остаётся с дырявым носком 🧦</small>
+    </div>
+  </div>`;
   document.body.classList.add("shake");
   setTimeout(() => {
     document.body.classList.remove("shake");
     fxLayer.innerHTML = "";
-  }, 1600);
+  }, 1700);
 }
 function splashFx() {
   noise("splash");
@@ -621,9 +649,9 @@ function showRules() {
       <p><b>Дырявый носок</b> можно сыграть, только когда в руке одни носки. Сыграл — проиграл.</p>
       <p><b>Ушёл на пару.</b> Нет карт — ты в безопасности: тебя пропускают, и на тебя нельзя сыграть ничего, кроме «Ты забыл ключи!».</p>
       <p><b>«Отмазка».</b> Сыграли карту против тебя — у тебя ${NOPE_MS / 1000} секунды, чтобы отменить её «Отмазкой».</p>
-      <ul>${["sock", "nope", "dump", "beer", "keys", "sleep", "door", "bags", "pass", "peek", "draft", "wash"].map(row).join("")}</ul>
+      <ul>${["sock", "nope", "dump", "beer", "keys", "sleep", "door", "bags", "pass", "peek", "draft", "wash", "koma", "doshik", "wifi", "exam", "fridge", "alarm", "kettle", "roach", "balcony", "printer", "lift"].map(row).join("")}</ul>
       <p><b>18+</b> — карты для взрослой компании:</p>
-      <ul>${["lady", "morning", "shower", "undies", "blind", "oops", "mom", "walls"].map(row).join("")}</ul>
+      <ul>${["lady", "morning", "shower", "undies", "blind", "oops", "mom", "walls", "ex", "massage", "crush", "strip", "tinder", "tutor", "nurse", "streamer", "cheer", "barista", "secretary"].map(row).join("")}</ul>
       <p class="muted">Как ходить: нажми на карту, чтобы выбрать, и нажми ещё раз — она сыграет. Если нужна цель — нажми на игрока.</p>
     </div>
     <div class="dialog-actions"><button class="btn primary" data-do="closeDialog">Понятно</button></div>`,

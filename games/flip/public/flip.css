@@ -434,17 +434,15 @@ dialog h2 { font: 700 23px/1.25 var(--serif); }
   .slot { flex-basis: 92px; }
 }
 @media (max-width: 600px) {
-  .bar-in { gap: 6px; height: 54px; }
-  .brand { font-size: 19px; }
-  .mark { width: 30px; height: 30px; }
   .tag, .back, .wide { display: none; }
-  .bar .quiet { padding: 6px; }
+  .bar .quiet { padding: 5px; }
   .hb .lbl { display: none; }
-  .hb svg { display: block; }
-  .bar-in { gap: 0; width: calc(100% - 12px); }
-  .brand { margin-right: 4px; font-size: 17px; gap: 6px; }
-  .mark { width: 28px; height: 28px; }
-  .mark svg { width: 20px; height: 20px; }
+  .hb svg { display: block; width: 19px; height: 19px; }
+  .bar-in { gap: 0; height: 52px; width: calc(100% - 10px); }
+  .brand { margin-right: 2px; font-size: 14px; gap: 5px; }
+  .mark { width: 24px; height: 24px; }
+  .mark svg { width: 17px; height: 17px; }
+  .fc.img > .card-img { image-rendering: auto; }
   .hero h1 { font-size: 38px; }
   .table { width: calc(100% - 12px); margin: 6px auto 20px; padding: 8px; border-width: 5px; min-height: calc(100vh - 70px); gap: 10px; }
   .opps { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }

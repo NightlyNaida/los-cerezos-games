@@ -92,7 +92,7 @@ export class Rooms {
       do roomCode = randomString(6, ALPHABET);
       while (this.map.has(roomCode));
       const seat = { id: newId(), name: cleanName(body.name), key: newKey(), bot: false };
-      const room = { code: roomCode, rev: 0, created: now, touched: now, target: DEFAULT_TARGET, host: seat.id, seats: [seat], game: null };
+      const room = { code: roomCode, rev: 0, created: now, touched: now, target: DEFAULT_TARGET, intercept: !!body.intercept, host: seat.id, seats: [seat], game: null };
       seat.avatar = seatAvatar(room, body.avatar, seat);
       this.map.set(roomCode, room);
       this.changed(room, now);
@@ -156,11 +156,17 @@ export class Rooms {
         room.target = value;
         break;
       }
+      case "intercept": {
+        needHost();
+        needLobby();
+        room.intercept = !!body.value;
+        break;
+      }
       case "start": {
         needHost();
         needLobby();
         if (room.seats.length < MIN_PLAYERS) throw bad("Нужно хотя бы двое — позовите друга или добавьте бота", 409);
-        room.game = newMatch(room.seats, { target: room.target });
+        room.game = newMatch(room.seats, { target: room.target, intercept: room.intercept });
         break;
       }
       case "lobby": {
@@ -223,6 +229,7 @@ export class Rooms {
       you: seat?.id || null,
       host: room.host,
       target: room.target,
+      intercept: !!room.intercept,
       seats: room.seats.map((s) => ({ id: s.id, name: s.name, bot: s.bot, avatar: s.avatar })),
       game: room.game ? view(room.game, seat?.id) : null,
       turnMs: TURN_MS,
@@ -258,19 +265,32 @@ export class Rooms {
       run = () => act(g, g.players[0].id, "next");
     } else {
       const cur = g.players[g.turn];
+      const jumper =
+        g.intercept && g.phase === "play" && !g.pending
+          ? g.players.map((q) => (q !== cur && q.bot && !q.out ? [q, botAction(g, q.id, { allowIntercept: true })] : null)).find((x) => x?.[1])
+          : null;
       if (cur.bot) {
         wait = BOT_MS;
         run = () => {
+          if (jumper && Math.random() < 0.35) {
+            act(g, jumper[0].id, jumper[1].action, jumper[1].payload);
+            return;
+          }
           const move = botAction(g, cur.id);
           if (!move) throw Error("бот не нашёл ход");
           act(g, cur.id, move.action, move.payload);
         };
+      } else if (jumper && g.turnAt + 2400 - now > 0 && Math.random() < 0.55) {
+        wait = g.turnAt + 2400 - now;
+        run = () => act(g, jumper[0].id, jumper[1].action, jumper[1].payload);
       } else {
         wait = g.turnAt + TURN_MS - now;
         run = () => {
           note(g, `${cur.name}: время на ход вышло, ход сделан автоматически`);
           const move =
-            g.phase === "color" ? botAction(g, cur.id, { canCatch: false }) : { action: g.phase === "drawn" ? "pass" : "draw", payload: { all: true } };
+            g.phase === "color" || g.phase === "drawn"
+              ? botAction(g, cur.id, { canCatch: false })
+              : { action: "draw", payload: { all: true } };
           act(g, cur.id, move.action, move.payload);
         };
       }

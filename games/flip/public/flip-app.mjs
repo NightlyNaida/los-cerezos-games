@@ -186,10 +186,10 @@ const profileFace = () => {
     return null;
   }
 };
-function avatarHtml(a, cls = "") {
+function avatarHtml(a, cls = "", forcedFace = null) {
   // Личная аватарка и значки игрока из профиля платформы (если есть) — см. /platform/profile.mjs.
   const key = `av:${a?.ch}:${a?.color}`;
-  const face = window.lcFaces?.[key];
+  const face = window.lcFaces?.[key] || forcedFace;
   const html = face ? `<span class="ava ${cls}"><img src="${esc(face)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block"></span>` : gameAvatarHtml(a, cls);
   return window.lcMedals ? window.lcMedals(key, html) : html;
 }
@@ -200,7 +200,10 @@ function gameAvatarHtml(a, cls = "") {
 }
 
 function avatarPicker(sel, taken = []) {
-  if (profileFace()) return `<p class="muted">Вместо персонажа за столом будет ваша аватарка из профиля.</p>`;
+  const pf = profileFace();
+  if (pf) {
+    return `<div class="me-bar" style="gap:12px">${avatarHtml(sel, "big", pf)}<p class="muted" style="margin:0">Вместо персонажа за столом будет ваша аватарка из профиля.</p></div>`;
+  }
   const usedCh = new Set(taken.map((a) => a?.ch));
   const usedCol = new Set(taken.map((a) => a?.color));
   return `<div class="picker">
@@ -340,6 +343,7 @@ function renderLobby(d) {
   const link = `${location.origin}${location.pathname}?room=${d.room}`;
   const mine = d.seats.find((s) => s.id === d.you);
   const taken = d.seats.filter((s) => s.id !== d.you).map((s) => s.avatar);
+  const pf = profileFace();
   app.innerHTML =
     header(`Комната ${esc(d.room)}`) +
     `<main class="home lobby-grid">
@@ -350,7 +354,7 @@ function renderLobby(d) {
         <h3>Игроки ${d.seats.length}/${MAX_PLAYERS}</h3>
         <ul class="seats">${d.seats
           .map(
-            (s) => `<li>${avatarHtml(s.avatar)}
+            (s) => `<li>${avatarHtml(s.avatar, "", s.id === d.you ? pf : null)}
               <span class="grow">${esc(s.name)}${s.bot ? " <em>· бот</em>" : ""}${s.id === d.you ? " <em>(вы)</em>" : ""}${s.id === d.host ? " <em>· хозяин</em>" : ""}</span>
               ${isHost && s.id !== d.host ? `<button class="quiet" data-do="kick" data-id="${s.id}">Убрать</button>` : ""}</li>`,
           )

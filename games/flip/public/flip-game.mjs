@@ -127,6 +127,10 @@ export function buildDeck() {
 export const topCard = (g) => g.discard[g.discard.length - 1];
 export const topFace = (g) => topCard(g)[g.side];
 
+export function canIntercept(g, face) {
+  return !!(g.intercept && g.phase === "play" && !g.pending && sameFace(face, topFace(g)));
+}
+
 export function playable(g, face) {
   // Копится штраф (+1/+5/+2) — перекинуть можно только такой же картой.
   if (g.pending) return g.pending.kind !== "wildcolor" && face.k === g.pending.kind;
@@ -137,9 +141,21 @@ export function playable(g, face) {
   return face.k === t.k;
 }
 
-export function seatAt(g, step = 1) {
+export const isActive = (p) => !p.out;
+export const activePlayers = (g) => g.players.filter(isActive);
+
+export function seatAt(g, step = 1, from = g.turn) {
   const n = g.players.length;
-  return (((g.turn + g.dir * step) % n) + n) % n;
+  if (!activePlayers(g).length) return from;
+  if (step === 0) return isActive(g.players[from]) ? from : seatAt(g, 1, from);
+  const dir = step > 0 ? g.dir : -g.dir;
+  let rem = Math.abs(step);
+  let i = from;
+  for (let k = 0; k < n * Math.max(1, rem) + n; k++) {
+    i = (((i + dir) % n) + n) % n;
+    if (isActive(g.players[i]) && --rem === 0) return i;
+  }
+  return from;
 }
 
 export function note(g, text) {
@@ -184,7 +200,7 @@ function setTurn(g, step) {
 export const TARGETS = [250, 500, 1000];
 export const DEFAULT_TARGET = 500;
 
-export function newMatch(seats, { target = DEFAULT_TARGET } = {}) {
+export function newMatch(seats, { target = DEFAULT_TARGET, intercept = false } = {}) {
   if (seats.length < MIN_PLAYERS || seats.length > MAX_PLAYERS)
     throw Error(`Нужно от ${MIN_PLAYERS} до ${MAX_PLAYERS} игроков`);
   const avatars = [];
@@ -192,9 +208,10 @@ export function newMatch(seats, { target = DEFAULT_TARGET } = {}) {
   const g = {
     v: 1,
     players: seats.map((s, i) => ({
-      id: s.id, name: s.name, bot: !!s.bot, avatar: avatars[i], hand: [], score: 0, shout: false,
+      id: s.id, name: s.name, bot: !!s.bot, avatar: avatars[i], hand: [], score: 0, shout: false, out: 0,
     })),
     target,
+    intercept: !!intercept,
     round: 0,
     dealer: rnd(seats.length),
     log: [],
@@ -209,15 +226,19 @@ function startRound(g) {
   g.round++;
   g.side = "day";
   g.dir = 1;
+  g.outCount = 0;
   g.vulnerable = null;
   g.drawnId = null;
   g.result = null;
   g.lastPlay = null;
+  g.lastShout = null;
+  g.lastCatch = null;
   g.draw = buildDeck();
   g.discard = [];
   for (const p of g.players) {
     p.hand = [];
     p.shout = false;
+    p.out = 0;
   }
   for (let i = 0; i < HAND_SIZE; i++) for (const p of g.players) p.hand.push(g.draw.pop());
   // Первая карта сброса — всегда числовая.
@@ -234,26 +255,28 @@ function startRound(g) {
   log(g, `Раунд ${g.round}. Первая карта — ${describe(first.day)}. Ходит ${g.players[g.turn].name}`);
 }
 
-function endRound(g, winnerIndex) {
-  const w = g.players[winnerIndex];
+function endRound(g) {
+  const w = g.players.find((p) => p.out === 1) || g.players.find((p) => !p.hand.length) || g.players[0];
+  const loser = activePlayers(g)[0] || null;
   let total = 0;
   const rows = g.players.map((p) => {
     const pts = p.hand.reduce((sum, c) => sum + points(c[g.side], g.side), 0);
     if (p !== w) total += pts;
-    return { id: p.id, cards: p.hand.length, points: pts };
+    return { id: p.id, cards: p.hand.length, points: pts, out: p.out || 0 };
   });
   w.score += total;
-  g.result = { winner: w.id, points: total, rows };
+  g.result = { winner: w.id, loser: loser?.id || null, points: total, rows };
   g.vulnerable = null;
   g.drawnId = null;
   g.turnAt = Date.now();
+  const tail = loser ? `${loser.name} остаётся последним с картами! ` : "";
   if (w.score >= g.target) {
     g.phase = "matchover";
     g.champion = w.id;
-    log(g, `${w.name} выигрывает раунд (+${total}) и весь матч — ${w.score} очков!`);
+    log(g, `${tail}${w.name} выигрывает раунд (+${total}) и весь матч — ${w.score} очков!`);
   } else {
     g.phase = "roundover";
-    log(g, `${w.name} выигрывает раунд и получает ${total} очков`);
+    log(g, `${tail}${w.name} выигрывает раунд и получает ${total} очков`);
   }
 }
 
@@ -277,9 +300,11 @@ export function act(g, pid, action, payload = {}) {
   if (g.phase === "roundover" || g.phase === "matchover") throw fail("Раунд уже закончен");
 
   if (action === "shout") {
-    if (p.hand.length > 2) throw fail("«Последняя!» кричат, когда остаётся 1–2 карты");
+    const canDropToOne = p.hand.length <= 2 || p.hand.some((c) => 1 + twins(g, p.hand, c).length >= p.hand.length - 1);
+    if (!canDropToOne) throw fail("«Последняя!» кричат, когда после хода останется 1 карта");
     p.shout = true;
     if (g.vulnerable === pid) g.vulnerable = null;
+    g.lastShout = { by: p.id, n: (g.lastShout?.n || 0) + 1 };
     log(g, `${p.name}: «Последняя!»`);
     return;
   }
@@ -288,10 +313,13 @@ export function act(g, pid, action, payload = {}) {
     if (!t || t.id === pid || g.vulnerable !== t.id) throw fail("Ловить некого — опоздали");
     g.vulnerable = null;
     drawCards(g, t, 2);
+    g.lastCatch = { by: p.id, target: t.id, n: (g.lastCatch?.n || 0) + 1 };
     log(g, `${t.name} не сказали «Последняя!» — ${p.name} ловит: +2 карты`);
     return;
   }
 
+  if (action === "play") return play(g, pi, payload);
+  if (p.out) throw fail("Вы уже вышли из этого раунда");
   if (pi !== g.turn) throw fail("Сейчас не ваш ход");
   // Следующий игрок начал ход — поймать забывчивого уже нельзя.
   if (g.vulnerable && g.vulnerable !== pid) g.vulnerable = null;
@@ -353,7 +381,6 @@ export function act(g, pid, action, payload = {}) {
     setTurn(g, 1);
     return;
   }
-  if (action === "play") return play(g, pi, payload);
   throw fail("Неизвестное действие");
 }
 
@@ -366,14 +393,25 @@ export function twins(g, hand, card) {
 // payload.cards — необязательный список id одинаковых карт, которые кладутся вместе с card.
 function play(g, pi, { card, cards, color, shout } = {}) {
   const p = g.players[pi];
-  if (g.phase !== "play" && g.phase !== "drawn") throw fail("Сейчас нельзя класть карту");
-  if (g.phase === "drawn" && card !== g.drawnId)
+  if (p.out) throw fail("Вы уже вышли из этого раунда");
+  const isIntercept = pi !== g.turn;
+  if (isIntercept && !g.intercept) throw fail("Сейчас не ваш ход");
+  if (g.phase !== "play" && (isIntercept || g.phase !== "drawn")) throw fail("Сейчас нельзя класть карту");
+  if (isIntercept && g.pending) throw fail("Сейчас нельзя перехватывать — сначала разберитесь со штрафом");
+  if (!isIntercept && g.phase === "drawn" && card !== g.drawnId)
     throw fail("Можно сыграть только взятую карту или пропустить ход");
   const at = p.hand.findIndex((c) => c.id === card);
   if (at < 0) throw fail("У вас нет этой карты");
   const c = p.hand[at];
   const f = c[g.side];
-  if (!playable(g, f)) throw fail("Эту карту сюда положить нельзя");
+  if (isIntercept) {
+    if (!canIntercept(g, f)) throw fail("Перехватить можно только точно такой же картой, как сверху");
+    if (g.vulnerable && g.vulnerable !== p.id) g.vulnerable = null;
+    g.turn = pi;
+  } else {
+    if (g.vulnerable && g.vulnerable !== p.id) g.vulnerable = null;
+    if (!playable(g, f)) throw fail("Эту карту сюда положить нельзя");
+  }
   const wild = WILDS.has(f.k);
   if (wild && !COLORS[g.side].includes(color)) throw fail("Выберите цвет");
 
@@ -392,18 +430,23 @@ function play(g, pi, { card, cards, color, shout } = {}) {
   g.drawnId = null;
   g.phase = "play";
   g.color = wild ? color : f.c;
-  g.lastPlay = { by: p.id, id: c.id, count: m, n: (g.lastPlay?.n || 0) + 1 };
+  g.lastPlay = { by: p.id, id: c.id, count: m, n: (g.lastPlay?.n || 0) + 1, intercept: isIntercept };
+  const alreadyShouted = p.shout;
   if (shout) p.shout = true;
-  log(g, `${p.name} кладёт ${m > 1 ? `${m}× ` : ""}${describe(f)}${wild ? ` и называет ${COLOR_NAMES[color]}` : ""}`);
+  log(g, `${isIntercept ? "⚡ " : ""}${p.name} ${isIntercept ? "перехватывает" : "кладёт"} ${m > 1 ? `${m}× ` : ""}${describe(f)}${wild ? ` и называет ${COLOR_NAMES[color]}` : ""}`);
 
   if (p.hand.length === 1) {
-    if (p.shout) log(g, `${p.name}: «Последняя!»`);
-    else g.vulnerable = p.id;
+    if (p.shout) {
+      if (!alreadyShouted) {
+        g.lastShout = { by: p.id, n: (g.lastShout?.n || 0) + 1 };
+        log(g, `${p.name}: «Последняя!»`);
+      }
+    } else g.vulnerable = p.id;
   }
   p.shout = false;
 
-  const n = g.players.length;
-  const next = g.players[seatAt(g, 1)];
+  const n = activePlayers(g).length;
+  const next = g.players[seatAt(g, 1, pi)];
   let step = 1;
   switch (f.k) {
     case "draw1":
@@ -484,7 +527,16 @@ function play(g, pi, { card, cards, color, shout } = {}) {
     }
   }
 
-  if (!p.hand.length) return endRound(g, pi);
+  if (!p.hand.length) {
+    p.out = ++g.outCount;
+    p.shout = false;
+    if (g.vulnerable === p.id) g.vulnerable = null;
+    if (activePlayers(g).length <= 1) return endRound(g);
+    log(g, `${p.name} сбрасывает все карты и выходит (${p.out}-е место)!`);
+    if (g.phase === "color") g.phase = "play";
+    setTurn(g, step === 0 ? 1 : step);
+    return;
+  }
   if (g.phase === "color") return;
   setTurn(g, step);
 }
@@ -501,13 +553,20 @@ function bestColor(g, p, exceptId) {
 }
 
 // Решение бота: { action, payload } или null, если боту сейчас нечего делать.
-export function botAction(g, pid, { canCatch = true } = {}) {
+export function botAction(g, pid, { canCatch = true, allowIntercept = false } = {}) {
   const pi = g.players.findIndex((p) => p.id === pid);
   const p = g.players[pi];
-  if (!p || g.phase === "roundover" || g.phase === "matchover") return null;
+  if (!p || p.out || g.phase === "roundover" || g.phase === "matchover") return null;
   if (canCatch && g.vulnerable && g.vulnerable !== pid && pi === g.turn && Math.random() < 0.7)
     return { action: "catch", payload: { target: g.vulnerable } };
-  if (pi !== g.turn) return null;
+  if (pi !== g.turn) {
+    if (!allowIntercept || !g.intercept || g.phase !== "play" || g.pending) return null;
+    const match = p.hand.find((c) => canIntercept(g, c[g.side]));
+    if (!match) return null;
+    const extra = match[g.side].k === "flip" ? [] : twins(g, p.hand, match).map((c) => c.id);
+    const shout = p.hand.length - 1 - extra.length === 1 && Math.random() < 0.88;
+    return { action: "play", payload: { card: match.id, cards: extra, color: bestColor(g, p, match.id), shout } };
+  }
   if (g.phase === "color") return { action: "color", payload: { color: bestColor(g, p) } };
 
   const remember = Math.random() < 0.88;
@@ -547,7 +606,8 @@ export function view(g, pid) {
   const back = other(side);
   const meIndex = g.players.findIndex((p) => p.id === pid);
   const me = g.players[meIndex];
-  const myTurn = meIndex === g.turn && (g.phase === "play" || g.phase === "drawn");
+  const myTurn = meIndex === g.turn && !me?.out && (g.phase === "play" || g.phase === "drawn");
+  const canJump = !!(me && !me.out && !myTurn && g.intercept && g.phase === "play" && !g.pending && me.hand.some((c) => canIntercept(g, c[side])));
   return {
     side,
     color: g.color,
@@ -555,6 +615,8 @@ export function view(g, pid) {
     phase: g.phase,
     round: g.round,
     target: g.target,
+    intercept: !!g.intercept,
+    canIntercept: canJump,
     turn: g.players[g.turn]?.id,
     turnAt: g.turnAt,
     top: topFace(g),
@@ -565,6 +627,8 @@ export function view(g, pid) {
     vulnerable: g.vulnerable,
     drawnId: myTurn ? g.drawnId : null,
     lastPlay: g.lastPlay,
+    lastShout: g.lastShout || null,
+    lastCatch: g.lastCatch || null,
     result: g.result,
     champion: g.champion || null,
     log: g.log.slice(-60),
@@ -576,13 +640,17 @@ export function view(g, pid) {
       avatar: p.avatar || { ch: i % CHARACTER_COUNT, color: i % AVATAR_COLORS.length },
       score: p.score,
       count: p.hand.length,
+      out: p.out || 0,
       shout: p.shout,
       backs: p.id === pid ? null : p.hand.map((c) => c[back]),
     })),
     hand: me
       ? me.hand.map((c) => {
           const f = c[side];
-          const ok = myTurn && (g.phase === "play" || c.id === g.drawnId) && playable(g, f);
+          const ok =
+            !me.out &&
+            ((myTurn && (g.phase === "play" || c.id === g.drawnId) && playable(g, f)) ||
+              (!myTurn && canIntercept(g, f)));
           return { id: c.id, ...f, ok };
         })
       : null,

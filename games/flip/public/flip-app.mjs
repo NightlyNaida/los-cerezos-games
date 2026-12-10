@@ -99,7 +99,7 @@ function sortHand(hand, side, mode) {
 }
 
 // Настройки игрока (хранятся в браузере).
-const settings = { hints: true, sort: "color", sound: true, musicVolume: 0, ...(store.get("settings") || {}) };
+const settings = { hints: true, sort: "color", sound: true, musicVolume: 0, intercept: false, ...(store.get("settings") || {}) };
 
 // Фоновая музыка (sounds/music.mp3): начинается вместе с партией, играет по кругу, в меню затихает.
 let music = null;
@@ -140,6 +140,26 @@ function chime() {
       osc.start(t0 + i * 0.12);
       osc.stop(t0 + i * 0.12 + 0.18);
     });
+  } catch {}
+}
+
+// Звук кнопки «Последняя!» — слышат все игроки за столом.
+function shoutSound() {
+  if (!settings.sound) return;
+  try {
+    const a = new Audio("sounds/shout.mp3");
+    a.volume = 0.9;
+    a.play().catch(() => {});
+  } catch {}
+}
+
+// Звук поимки забывчивого игрока («Поймать!») — слышат все за столом.
+function catchSound() {
+  if (!settings.sound) return;
+  try {
+    const a = new Audio("sounds/catch.mp3");
+    a.volume = 0.9;
+    a.play().catch(() => {});
   } catch {}
 }
 
@@ -255,7 +275,7 @@ function renderHome() {
         <div class="hero-text">
           <h1>${TITLE}</h1>
           <p>Карточная игра для 2–10 человек. У каждой карты две стороны: <b>день</b> — спокойный, <b>ночь</b> — опасная (+5, «тяни до цвета», пропуск всех).
-          Карта «Переворот» переворачивает сразу всё: руки, колоду и сброс. Избавьтесь от карт первым!</p>
+          Карта «Переворот» переворачивает сразу всё: руки, колоду и сброс. Игра идёт до последнего — не останьтесь с картами!</p>
         </div>
         <div class="hero-cards">${demo.map(([f, s], i) => `<div class="hc" style="--i:${i}">${cardHtml(f, s)}</div>`).join("")}</div>
       </section>
@@ -286,6 +306,8 @@ function renderHome() {
               <select id="targetSel">${targetOptions(DEFAULT_TARGET)}</select>
             </label>
           </div>
+          <label class="check compact"><input type="checkbox" id="interceptChk" ${settings.intercept ? "checked" : ""} />
+            <span><b>С перехватом</b> <small class="muted">(как в Уно — перехват точно такой же картой вне очереди)</small></span></label>
           <button class="btn primary" data-do="practice">Играть с ботами</button>
           ${canResume ? `<button class="btn" data-do="resume">Продолжить партию (раунд ${saved.g.round})</button>` : ""}
         </section>
@@ -341,9 +363,11 @@ function renderLobby(d) {
                   <select id="roomTarget">${targetOptions(d.target)}</select>
                 </label>
               </div>
+              <label class="check compact"><input type="checkbox" id="roomIntercept" ${d.intercept ? "checked" : ""} />
+                <span><b>С перехватом</b> <small class="muted">(как в Уно)</small></span></label>
               <button class="btn primary" data-do="start" ${d.seats.length < 2 ? "disabled" : ""}>Начать игру</button>
               ${d.seats.length < 2 ? `<p class="muted">Нужно минимум двое: позовите друга или добавьте бота.</p>` : ""}`
-            : `<p class="wait">Ждём, пока хозяин комнаты начнёт игру… Матч до ${d.target} очков.</p>`
+            : `<p class="wait">Ждём, пока хозяин комнаты начнёт игру… Матч до ${d.target} очков${d.intercept ? " · режим с перехватом" : ""}.</p>`
         }
         <button class="btn" data-do="leave">Выйти из комнаты</button>
       </section>
@@ -383,12 +407,13 @@ function renderTable(ctx) {
   const side = G.side;
   const me = G.players.find((p) => p.id === you);
   const current = G.players.find((p) => p.id === G.turn);
-  const myTurn = G.turn === you && (G.phase === "play" || G.phase === "drawn" || G.phase === "color");
+  const myTurn = G.turn === you && !me?.out && (G.phase === "play" || G.phase === "drawn" || G.phase === "color");
   const playing = G.phase === "play" || G.phase === "drawn" || G.phase === "color";
-  const canPick = myTurn && (G.phase === "play" || G.phase === "drawn");
+  const canPick = (myTurn && (G.phase === "play" || G.phase === "drawn")) || (!myTurn && !!G.canIntercept);
   cleanSelection(G, canPick && !!me);
-  // «Последняя!» нужна, если после хода останется одна карта: 2 карты в руке или выбрано на одну меньше, чем есть.
-  const goingToOne = me && (me.count === 2 || (S.sel.length > 0 && me.count - S.sel.length === 1));
+  // «Последняя!» нужна, если есть чем ходить и после хода останется одна карта: 2 карты в руке или выбрано на одну меньше, чем есть.
+  const hasPlayable = !!G.hand?.some((c) => c.ok);
+  const goingToOne = me && hasPlayable && (me.count === 2 || (S.sel.length > 0 && me.count - S.sel.length === 1));
   if (!goingToOne) S.shoutArmed = false;
   const hints = settings.hints;
   // Сколько мс прошло с начала моего хода — чтобы анимация «Ваш ход» не начиналась заново при каждой перерисовке.
@@ -409,6 +434,14 @@ function renderTable(ctx) {
     const vuln = G.vulnerable === p.id;
     const backs = p.backs || [];
     const shown = backs.slice(0, 16);
+    if (p.out) {
+      return `<div class="seat out" data-seat="${p.id}">
+      <div class="seat-head">${avatarHtml(p.avatar)}
+        <div class="seat-name"><b>${esc(p.name)}</b><small>вышел #${p.out}</small></div>
+        <span class="score" title="Очки">${p.score}</span></div>
+      <div class="seat-foot"><span class="last">Вышел ${p.out}-м</span></div>
+    </div>`;
+    }
     return `<div class="seat ${p.id === G.turn && playing ? "turn" : ""} ${vuln ? "vuln" : ""}" data-seat="${p.id}">
       <div class="seat-head">${avatarHtml(p.avatar)}
         <div class="seat-name"><b>${esc(p.name)}</b><small>${cardsWord(p.count)}</small></div>
@@ -422,15 +455,17 @@ function renderTable(ctx) {
   let prompt;
   if (G.phase === "roundover" || G.phase === "matchover") prompt = "Раунд окончен";
   else if (!me) prompt = `Ходит ${esc(current?.name)}`;
+  else if (me.out) prompt = `Вы вышли из раунда (#${me.out}) — ждём последнего игрока…`;
   else if (myTurn && G.phase === "color") prompt = "Выберите цвет";
-  else if (myTurn && G.phase === "drawn") prompt = "Сыграйте взятую карту или пропустите ход";
+  else if (myTurn && G.phase === "drawn") prompt = "Сыграйте взятую карту";
   else if (myTurn && G.pending?.kind === "wildcolor")
     prompt = `Тяните карты из колоды, пока не выпадет цвет «${COLOR_NAMES[G.pending.color]}»${G.pending.left > 1 ? ` (нужно ещё ${G.pending.left})` : ""}`;
   else if (myTurn && G.pending && !S.sel.length)
     prompt = `Вам кидают +${G.pending.amount}! Перекиньте такой же картой (${KIND_NAMES[G.pending.kind]}) — или возьмите ${G.pending.amount}`;
-  else if (myTurn && S.sel.length) prompt = S.sel.length > 1 ? `Выбрано: ${cardsWord(S.sel.length)} — нажмите на любую из них ещё раз, чтобы положить` : "Нажмите на карту ещё раз — и она ляжет в сброс";
+  else if (S.sel.length) prompt = S.sel.length > 1 ? `Выбрано: ${cardsWord(S.sel.length)} — нажмите на любую из них ещё раз, чтобы положить` : myTurn ? "Нажмите на карту ещё раз — и она ляжет в сброс" : "Нажмите на карту ещё раз для перехвата!";
   else if (myTurn && hints && !G.hand.some((c) => c.ok)) prompt = "Подходящих карт нет — нажмите на колоду";
   else if (myTurn) prompt = "Ваш ход — выберите карту";
+  else if (G.canIntercept) prompt = "⚡ Можно перехватить ход! Нажмите на подсвеченную карту";
   else prompt = `Ходит ${esc(current?.name)}…`;
 
   let timer = "";
@@ -442,11 +477,10 @@ function renderTable(ctx) {
 
   let shoutBtn = "";
   if (me && playing) {
-    // Одна и та же кнопка: появляется в начале моего хода (останется одна карта), нажал — пропала;
-    // не нажал и сходил — висит, пока меня не поймали или пока не сходил кто-то другой.
+    // Нажал «Последняя!» — сразу срабатывают звук, анимация и защита от «Поймать!».
     if (G.vulnerable === you) shoutBtn = `<button class="btn shout hot" data-do="shout">Последняя!</button>`;
-    else if (goingToOne && canPick && !S.shoutArmed)
-      shoutBtn = `<button class="btn shout" data-do="arm" title="Нажмите до того, как останетесь с одной картой">Последняя!</button>`;
+    else if (goingToOne && canPick && !me.shout)
+      shoutBtn = `<button class="btn shout" data-do="shout" title="Нажмите до того, как останетесь с одной картой">Последняя!</button>`;
   }
 
   const hand = me ? sortHand(G.hand, side, settings.sort) : [];
@@ -468,13 +502,14 @@ function renderTable(ctx) {
             <span class="dir" title="Направление ходов">${G.dir === 1 ? "↻ по часовой" : "↺ против часовой"}</span>
             ${G.pending?.kind === "wildcolor" ? `<span class="pending-badge" title="Игрок тянет карты из колоды, пока не выпадет названный цвет">Тянет до цвета: <b>+${G.pending.amount}</b></span>` : ""}
             ${G.pending && G.pending.kind !== "wildcolor" ? `<span class="pending-badge" title="Следующий перекидывает такой же картой или берёт всё">Штраф копится: <b>+${G.pending.amount}</b></span>` : ""}
+            ${G.intercept ? `<span class="mode-badge" title="Режим с перехватом: можно вклиниться точно такой же картой вне очереди">⚡ С перехватом</span>` : ""}
             <span class="round">Раунд ${G.round} · матч до ${G.target}</span>
             <span class="event" aria-live="polite">${esc(lastEvent)}</span>
           </div>
           <div class="pile discard">${cardHtml(G.top, side, { cls: "big top", badge: G.lastPlay?.count > 1 && G.lastPlay.id === G.topId ? `<span class="multi">×${G.lastPlay.count}</span>` : "" })}<span class="count">${G.discardCount}</span><span class="pile-label">Сброс<br><small>сюда кладут карты</small></span></div>
         </section>
         ${
-          me
+          me && !me.out
             ? `<section class="me ${myTurn ? "turn" : ""} ${fx ? "fresh" : ""}" ${fx}>
           <div class="me-bar">
             ${avatarHtml(me.avatar, "big")}
@@ -483,9 +518,8 @@ function renderTable(ctx) {
             <span class="grow"></span>
             ${shoutBtn}
             ${G.phase === "color" && myTurn ? `<button class="btn primary" data-do="askColor">Выбрать цвет</button>` : ""}
-            ${G.phase === "drawn" && myTurn ? `<button class="btn" data-do="pass">Пропустить ход</button>` : ""}
           </div>
-          <div class="hand ${canPick ? "active" : ""} ${hints ? "hints" : ""}">${hand
+          <div class="hand ${canPick ? "active" : ""} ${hints || G.canIntercept ? "hints" : ""}">${hand
             .map(
               (c) => `<div class="slot">${cardHtml(c, side, {
                 id: c.id, ok: hints && c.ok, button: true,
@@ -495,7 +529,9 @@ function renderTable(ctx) {
             )
             .join("")}</div>
         </section>`
-            : `<section class="me"><p class="prompt">Вы смотрите игру. ${prompt}</p></section>`
+            : me?.out
+              ? `<section class="me"><div class="me-bar">${avatarHtml(me.avatar, "big")}<div class="me-text"><b>${esc(me.name)}</b> · ${me.score} очк.<div class="prompt">${prompt}</div></div></div></section>`
+              : `<section class="me"><p class="prompt">Вы смотрите игру. ${prompt}</p></section>`
         }
     </main>`;
 
@@ -522,15 +558,83 @@ function renderTable(ctx) {
   }
   // Карты, взятые из колоды, летят из колоды: мне — в руку, соперникам — к их месту за столом.
   if (S.prev && S.prev.key === ctx.key && !ghost && S.prev.counts) animateDraws(G, you, S.prev);
+  if (S.prev && S.prev.key === ctx.key && G.lastShout && G.lastShout.n !== S.prev.shoutN) {
+    shoutSound();
+    shoutFx(G, G.lastShout.by);
+  }
+  if (S.prev && S.prev.key === ctx.key && G.lastCatch && G.lastCatch.n !== S.prev.catchN) {
+    catchSound();
+    catchFx(G, G.lastCatch.target);
+  }
   S.prev = {
     key: ctx.key,
     side,
     n: G.lastPlay?.n,
+    shoutN: G.lastShout?.n || 0,
+    catchN: G.lastCatch?.n || 0,
     counts: Object.fromEntries(G.players.map((p) => [p.id, p.count])),
     hand: (G.hand || []).map((c) => c.id),
   };
 
   afterTable(ctx, myTurn);
+}
+
+// Анимация крика «Последняя!» — пиксельный баннер по центру экрана и искры от игрока.
+function shoutFx(G, byId) {
+  const who = G.players.find((p) => p.id === byId);
+  if (!who) return;
+  const seat = $(`[data-seat="${byId}"]`) || $(".me");
+  if (seat) {
+    seat.classList.remove("shout-flash");
+    void seat.offsetWidth;
+    seat.classList.add("shout-flash");
+    setTimeout(() => seat.classList.remove("shout-flash"), 1300);
+    const ava = seat.querySelector(".ava") || seat;
+    const r = ava.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const colors = ["#ffd54f", "#ff8a6b", "#fff3b0", "#6de38b"];
+    for (let i = 0; i < 10; i++) {
+      const sp = document.createElement("div");
+      sp.className = "shout-spark";
+      sp.style.cssText = `left:${cx}px;top:${cy}px;background:${colors[i % colors.length]}`;
+      document.body.append(sp);
+      const ang = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.3;
+      const dist = 36 + Math.random() * 44;
+      sp.animate(
+        [
+          { transform: "translate(-50%, -50%) scale(1.2)", opacity: 1 },
+          { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px)) scale(0.3)`, opacity: 0 },
+        ],
+        { duration: 650 + Math.random() * 250, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" },
+      ).finished.then(() => sp.remove(), () => sp.remove());
+    }
+  }
+  $(".shout-fx")?.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "shout-fx";
+  wrap.innerHTML = `<div class="shout-banner">${avatarHtml(who.avatar, "sm")}<span><b>${esc(who.name)}</b> — ПОСЛЕДНЯЯ!</span></div>`;
+  document.body.append(wrap);
+  setTimeout(() => wrap.remove(), 1600);
+}
+
+// Анимация поимки забывчивого игрока («Поймать!»).
+function catchFx(G, targetId) {
+  const victim = G.players.find((p) => p.id === targetId);
+  if (!victim) return;
+  const seat = $(`[data-seat="${targetId}"]`) || $(".me");
+  if (seat) {
+    seat.classList.remove("catch-flash");
+    void seat.offsetWidth;
+    seat.classList.add("catch-flash");
+    setTimeout(() => seat.classList.remove("catch-flash"), 1300);
+  }
+  $(".shout-fx")?.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "shout-fx";
+  wrap.innerHTML = `<div class="catch-banner">${avatarHtml(victim.avatar, "sm")}<span><b>${esc(victim.name)}</b> — ПОЙМАН! +2 карты</span></div>`;
+  document.body.append(wrap);
+  setTimeout(() => wrap.remove(), 1700);
 }
 
 // ---------- Полёт карт из колоды ----------
@@ -781,12 +885,14 @@ function showResult(ctx) {
   const res = G.result;
   if (!res) return;
   const winner = G.players.find((p) => p.id === res.winner);
+  const loser = res.loser ? G.players.find((p) => p.id === res.loser) : null;
   const over = G.phase === "matchover";
   const champion = G.players.find((p) => p.id === G.champion);
   const rows = G.players
     .map((p) => {
       const r = res.rows.find((x) => x.id === p.id) || { cards: 0, points: 0 };
-      return `<tr class="${p.id === res.winner ? "win" : ""}"><td><span class="who">${avatarHtml(p.avatar, "sm")}${esc(p.name)}${p.id === ctx.you ? " (вы)" : ""}</span></td><td>${r.cards}</td><td>${p.id === res.winner ? `+${res.points}` : r.points}</td><td><b>${p.score}</b></td></tr>`;
+      const cls = p.id === res.winner ? "win" : p.id === res.loser ? "lose" : "";
+      return `<tr class="${cls}"><td><span class="who">${avatarHtml(p.avatar, "sm")}${esc(p.name)}${p.id === ctx.you ? " (вы)" : ""}</span></td><td>${r.cards}</td><td>${p.id === res.winner ? `+${res.points}` : r.points}</td><td><b>${p.score}</b></td></tr>`;
     })
     .join("");
   let buttons;
@@ -803,7 +909,7 @@ function showResult(ctx) {
   openDialog(
     "result",
     `<h2>${over ? `🏆 ${esc(champion?.name)} — победа в матче!` : `${esc(winner?.name)} выигрывает раунд ${G.round}`}</h2>
-    <p class="muted">${over ? `Набрано ${champion?.score} очков из ${G.target}.` : `Победитель раунда получает очки за карты, оставшиеся у соперников. Матч — до ${G.target} очков.`}</p>
+    <p class="muted">${over ? `Набрано ${champion?.score} очков из ${G.target}.` : loser ? `${esc(loser.name)} остаётся последним с картами. Победитель раунда получает ${res.points} очк. (матч до ${G.target}).` : `Победитель раунда получает очки за карты, оставшиеся у соперников. Матч — до ${G.target} очков.`}</p>
     <table class="result"><thead><tr><th>Игрок</th><th>Карт</th><th>За раунд</th><th>Всего</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="dialog-actions">${buttons}</div>`,
   );
@@ -814,9 +920,10 @@ function showRules() {
     "rules",
     `<h2>Правила ${TITLE}</h2>
     <div class="rules">
-      <p><b>Цель.</b> Первым избавиться от всех карт. Победитель раунда получает очки за карты, оставшиеся у соперников. Матч длится до 500 очков (можно выбрать 250 или 1000).</p>
+      <p><b>Цель.</b> Сбросить все карты. Кто остался без карт — выходит из раунда, остальные продолжают играть, пока с картами не останется последний игрок. Победитель раунда (вышедший первым) получает очки за карты, оставшиеся на руках. Матч длится до 500 очков (можно выбрать 250 или 1000).</p>
+      <p><b>Режим с перехватом (как в Уно).</b> Если перед стартом включён перехват, любой игрок вне очереди может положить карту, полностью совпадающую с верхней картой сброса (и цвет, и значение). Очередь хода продолжается от перехватчика.</p>
       <p><b>Колода</b> — 112 двусторонних карт, каждому раздаётся по 7. Играют от 2 до 10 человек.</p>
-      <p><b>Ход.</b> Положите карту того же цвета, того же числа или того же действия, что лежит сверху. Нечем ходить — возьмите карту; если она подходит, её можно сразу сыграть.</p>
+      <p><b>Ход.</b> Положите карту того же цвета, того же числа или того же действия, что лежит сверху. Нечем ходить — возьмите карту; если она подходит, её нужно сразу сыграть.</p>
       <p><b>Как ходить.</b> Нажмите на карту — она поднимется. Нажмите на неё ещё раз — и она ляжет в сброс. Чтобы взять карту, нажмите на колоду.</p>
       <p><b>Одинаковые карты.</b> Если у вас несколько карт одного цвета и значения (например, две «7 редстоун»), выберите их все и положите за один ход. Игра не подсказывает, что у вас есть пара, — заметить её ваша задача. Действия срабатывают за каждую карту: два «+1» — это +2, два «Пропуска» пропускают двоих.</p>
       <p><b>Штраф можно перекинуть.</b> Вам кинули +1, +5 или «Любой цвет +2»? Положите такую же карту — и штраф копится дальше:
@@ -860,7 +967,7 @@ let botTimer;
 function savePractice() {
   store.set("practice", S.practice);
 }
-function startPractice(bots, target) {
+function startPractice(bots, target, intercept = false) {
   const names = [...PRACTICE_BOTS].sort(() => Math.random() - 0.5).slice(0, bots);
   const taken = [S.avatar];
   const seats = [{ id: "me", name: S.name || "Вы", avatar: S.avatar }];
@@ -869,7 +976,7 @@ function startPractice(bots, target) {
     taken.push(avatar);
     seats.push({ id: "bot" + i, name: n, bot: true, avatar });
   });
-  S.practice = { g: newMatch(seats, { target }), bots, target };
+  S.practice = { g: newMatch(seats, { target, intercept }), bots, target, intercept };
   S.prev = null;
   S.resultShown = null;
   openPractice();
@@ -888,11 +995,37 @@ function tickBots() {
   const g = S.practice.g;
   if (g.phase === "roundover" || g.phase === "matchover") return;
   const cur = g.players[g.turn];
-  if (!cur.bot) return;
+  const jumper =
+    g.intercept && g.phase === "play" && !g.pending
+      ? g.players.map((q) => (q !== cur && q.bot && !q.out ? [q, botAction(g, q.id, { allowIntercept: true })] : null)).find((x) => x?.[1])
+      : null;
+  if (!cur.bot) {
+    if (!jumper || Math.random() >= 0.55) return;
+    const wait = Math.max(400, 2400 + Math.max(0, (S.fxUntil || 0) - Date.now()));
+    botTimer = setTimeout(() => {
+      if (S.screen !== "practice" || g.players[g.turn].id !== cur.id) return;
+      try {
+        act(g, jumper[0].id, jumper[1].action, jumper[1].payload);
+      } catch {}
+      savePractice();
+      render();
+      tickBots();
+    }, wait);
+    return;
+  }
   // Темп ботов — чтобы успевать видеть, как летят карты.
   const pause = (g.phase === "drawn" ? 900 : 1300) + Math.max(0, (S.fxUntil || 0) - Date.now());
   botTimer = setTimeout(
     () => {
+      if (jumper && Math.random() < 0.35) {
+        try {
+          act(g, jumper[0].id, jumper[1].action, jumper[1].payload);
+          savePractice();
+          render();
+          tickBots();
+          return;
+        } catch {}
+      }
       const move = botAction(g, cur.id);
       if (move) {
         try {
@@ -1072,13 +1205,17 @@ function onCard(el) {
   const id = Number(el.dataset.card);
   const c = G.hand.find((x) => x.id === id);
   if (!c) return;
-  if (G.turn !== you || (G.phase !== "play" && G.phase !== "drawn")) return toast("Сейчас не ваш ход");
-  if (G.phase === "drawn" && id !== G.drawnId) return toast("Можно сыграть только взятую карту — или пропустите ход");
+  const me = G.players.find((p) => p.id === you);
+  if (me?.out) return toast("Вы уже вышли из этого раунда");
+  const myTurn = G.turn === you && (G.phase === "play" || G.phase === "drawn");
+  const canJump = !myTurn && G.intercept && G.phase === "play" && !G.pending && c.ok;
+  if (!myTurn && !canJump) return toast("Сейчас не ваш ход");
+  if (myTurn && G.phase === "drawn" && id !== G.drawnId) return toast("Нужно сыграть взятую карту");
   if (S.sel.includes(id)) return playSelected();
   const first = G.hand.find((x) => x.id === S.sel[0]);
   if (first && G.phase === "play" && same(first, c)) S.sel.push(id);
   else {
-    if (settings.hints && !c.ok) return toast("Эта карта сюда не подходит");
+    if ((settings.hints || !myTurn) && !c.ok) return toast("Эта карта сюда не подходит");
     S.sel = [id];
   }
   render();
@@ -1101,12 +1238,9 @@ async function playSelected() {
     if (!color) return;
   }
   S.flyFrom = $(`.hand [data-card="${first.id}"]`)?.getBoundingClientRect() || null;
-  const me = G.players.find((p) => p.id === you);
   const cards = S.sel.slice(1);
-  const shout = S.shoutArmed && me?.count - S.sel.length === 1;
-  S.shoutArmed = false;
   S.sel = [];
-  doAction("play", { card: first.id, cards, color, shout });
+  doAction("play", { card: first.id, cards, color });
 }
 
 function setAvatar(patch) {
@@ -1147,7 +1281,7 @@ const handlers = {
   avColor: (b) => setAvatar({ color: Number(b.dataset.i) }),
   practice: () => {
     if (!readName()) return;
-    startPractice(Number($("#botsSel").value), Number($("#targetSel").value));
+    startPractice(Number($("#botsSel").value), Number($("#targetSel").value), !!$("#interceptChk")?.checked);
   },
   resume: () => {
     S.practice = store.get("practice");
@@ -1157,14 +1291,14 @@ const handlers = {
   },
   practiceAgain: () => {
     closeDialog();
-    startPractice(S.practice.bots, S.practice.target);
+    startPractice(S.practice.bots, S.practice.target, !!S.practice.intercept);
   },
   create: async () => {
     if (!readName()) return;
     try {
       S.room = null;
       S.key = null;
-      const d = await api({ action: "create", name: S.name, avatar: S.avatar });
+      const d = await api({ action: "create", name: S.name, avatar: S.avatar, intercept: !!$("#interceptChk")?.checked });
       enterRoom(d.room, d.key, d);
     } catch (e) {
       toast(e.message);
@@ -1254,6 +1388,11 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("change", (e) => {
   if (e.target.id === "roomTarget") doAction("target", { value: Number(e.target.value) });
+  if (e.target.id === "roomIntercept") doAction("intercept", { value: e.target.checked });
+  if (e.target.id === "interceptChk") {
+    settings.intercept = e.target.checked;
+    saveSettings();
+  }
   if (e.target.id === "setSound") {
     settings.sound = e.target.checked;
     saveSettings();

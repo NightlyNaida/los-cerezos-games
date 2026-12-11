@@ -72,7 +72,12 @@ const S = {
   chatSeen: 0,
   lastN: null,
   lastPhase: null,
+  hideOut: false,
 };
+
+// Иллюстрированные иконки из ./art/ (нарезаны из общего 4×4 спрайта).
+const artUrl = (name) => new URL(`./art/${name}.png`, import.meta.url).href;
+const artImg = (name, cls = "art-ic", alt = "") => `<img class="${cls}" src="${artUrl(name)}" alt="${esc(alt)}" decoding="async" />`;
 
 // ---------- Значки ----------
 const svg = (body, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${extra}>${body}</svg>`;
@@ -314,7 +319,13 @@ function cardRows(p, G, you) {
     else body = `<span class="cv closed">${ICON.lock}закрыто</span>`;
     const btn = canReveal && !card.open ? `<button class="btn tiny primary" data-do="reveal" data-cat="${c}">Открыть</button>` : "";
     const mineShut = mine && !card.open;
-    return `<li class="crow ${card.open ? "open" : "shut"} c-${c}"><span class="ci" title="${CAT_NAMES[c]}">${ICON[c]}</span><span class="cb"><span class="cl">${CAT_NAMES[c]}${mineShut ? `<i>· видишь только ты</i>` : ""}</span>${body}</span>${btn}</li>`;
+    const rowCls = [
+      "crow",
+      card.open ? "open" : "shut",
+      canReveal && !card.open ? "pickable" : "",
+      "c-" + c,
+    ].filter(Boolean).join(" ");
+    return `<li class="${rowCls}"><span class="ci" title="${CAT_NAMES[c]}">${artImg("cat-" + c, "cat-art", CAT_NAMES[c])}</span><span class="cb"><span class="cl">${CAT_NAMES[c]}${mineShut ? `<i>· видишь только ты</i>` : ""}</span>${body}</span>${btn}</li>`;
   }).join("");
 }
 function specialHtml(p, G, you) {
@@ -357,15 +368,16 @@ function tileHtml(p, G, ctx) {
   const cls = ["tile", mine ? "me" : "", p.out ? "out" : "", can ? "aim" : "", myVote ? "voted-for" : "", G.result?.out === p.id && G.phase === "result" ? "leaving" : ""].join(" ");
   return `<article class="${cls}" style="--pc:${(AVATAR_COLORS[p.color] || AVATAR_COLORS[0]).hex}" ${can ? `data-do="vote" data-id="${p.id}" role="button" tabindex="0"` : ""}>
     <header class="t-head">${badgeHtml(p.name, p.color)}<div class="t-name"><b>${esc(p.name)}</b>${mine ? "<small>это вы</small>" : ""}${winsLine(ctx.wins, p.id)}</div><div class="chips">${statusChips(p, G, ctx.you)}</div></header>
-    ${can ? `<div class="vote-hint">${myVote ? "Твой голос" : "Голосовать"}</div>` : myVote ? `<div class="vote-hint">Твой голос</div>` : ""}
     <ul class="cards">${cardRows(p, G, ctx.you)}</ul>
     ${specialHtml(p, G, ctx.you)}
+    ${can || myVote ? `<div class="vote-bar">${myVote ? "✓ Твой голос (нажми ещё раз, чтобы сменить)" : `Нажми, чтобы голосовать против ${esc(p.name)}`}</div>` : ""}
     ${p.out ? `<div class="stamp">СНАРУЖИ</div>` : ""}
   </article>`;
 }
 
 function worldHtml(G) {
-  const needs = G.cat.needs.map((t) => TAGS[t]).join(" и ");
+  const needsPills = (G.cat.needs || []).map((t) => `<span class="need-pill">${artImg("tag-" + t, "need-art")}${esc(TAGS[t])}</span>`).join("");
+  const catArtName = G.cat.needs?.[0] ? `tag-${G.cat.needs[0]}` : "tag-med";
   const shown = G.features;
   const feats = [];
   for (let i = 0; i < 5; i++) {
@@ -376,14 +388,24 @@ function worldHtml(G) {
   return `<section class="world">
     <div class="wcard cat">
       <div class="stripes"></div>
-      <div class="w-kicker">${ICON.hazard}Катастрофа</div>
-      <h2>${esc(G.cat.t)}</h2>
-      <p>${esc(G.cat.d)}</p>
-      <p class="need">Чтобы выжить, важно уметь <b>${esc(needs)}</b>.</p>
+      <div class="w-split">
+        <div class="w-main">
+          <div class="w-kicker">${ICON.hazard}Катастрофа</div>
+          <h2>${esc(G.cat.t)}</h2>
+          <p>${esc(G.cat.d)}</p>
+        </div>
+        <div class="w-art">${artImg(catArtName, "world-art", G.cat.t)}</div>
+      </div>
+      <div class="needs-row"><span class="needs-lbl">Важно уметь:</span>${needsPills}</div>
     </div>
     <div class="wcard shelter">
-      <div class="w-kicker">${ICON.valve}Подвал</div>
-      <div class="facts"><span><b>${G.places}</b> ${plural(G.places, "место", "места", "мест")}</span><span>сидеть <b>${yearsWord(G.years)}</b></span></div>
+      <div class="w-split">
+        <div class="w-main">
+          <div class="w-kicker">${ICON.valve}Подвал</div>
+          <div class="facts"><span><b>${G.places}</b> ${plural(G.places, "место", "места", "мест")}</span><span>сидеть <b>${yearsWord(G.years)}</b></span></div>
+        </div>
+        <div class="w-art">${artImg("bunker-scene", "world-art", "Подвал")}</div>
+      </div>
       <ul class="feats">${feats.join("")}</ul>
     </div>
   </section>`;
@@ -479,7 +501,18 @@ function renderGame(d) {
   const needMe = me && !me.out && ((G.phase === "reveal" && !me.revealed) || (G.phase === "vote" && !G.myVote));
   document.title = needMe ? `${G.phase === "vote" ? "Голосуй!" : "Открой карту!"} · ${TITLE}` : TITLE;
 
-  const others = G.players.filter((p) => p.id !== d.you).sort((a, b) => a.out - b.out);
+  const others = G.players.filter((p) => p.id !== d.you);
+  const aliveOthers = others.filter((p) => !p.out);
+  const outOthers = others.filter((p) => p.out);
+  const outSection = outOthers.length
+    ? `<section class="out-group">
+        <div class="out-bar">
+          <span>Выбыли из подвала (${outOthers.length})</span>
+          <button class="btn tiny quiet-btn" data-do="toggleOut">${S.hideOut ? "Показать" : "Скрыть"}</button>
+        </div>
+        ${S.hideOut ? "" : `<section class="tiles out-tiles">${outOthers.map((p) => tileHtml(p, G, ctx)).join("")}</section>`}
+      </section>`
+    : "";
   markSeen(d, true);
   app.innerHTML =
     header(`Комната ${esc(d.room)}`, { exit: true, side: true }) +
@@ -488,7 +521,8 @@ function renderGame(d) {
         ${worldHtml(G)}
         ${G.phase === "over" ? epilogueHtml(G, ctx) : phaseHtml(G, ctx)}
         ${me ? `<section class="mine">${tileHtml(me, G, ctx)}</section>` : ""}
-        <section class="tiles">${others.map((p) => tileHtml(p, G, ctx)).join("")}</section>
+        <section class="tiles">${aliveOthers.map((p) => tileHtml(p, G, ctx)).join("")}</section>
+        ${outSection}
       </div>
       ${sideHtml(d, G)}
     </main>`;
@@ -876,6 +910,10 @@ const handlers = {
   vote: (b) => doAction("vote", { target: b.dataset.id }),
   special: () => playSpecial(),
   hostNext: () => doAction("hostNext"),
+  toggleOut: () => {
+    S.hideOut = !S.hideOut;
+    render();
+  },
 };
 
 document.addEventListener("click", (e) => {

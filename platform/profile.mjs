@@ -11,7 +11,7 @@ import { ACHIEVEMENTS, ACH_BY_ID, GAMES, MAX_BADGES, STATS, TIERS, unlockedBy, w
 import { medalSvg } from "./medals.mjs";
 
 const API = "/api/profile";
-const KEY = { mem: "msc:ach-mem", guest: "msc:ach-guest", pending: "msc:ach-pending", seenInv: "msc:ach-seen-invites" };
+const KEY = { mem: "msc:ach-mem", guest: "msc:ach-guest", pending: "msc:ach-pending", seenInv: "msc:ach-seen-invites", chipCache: "msc:chip-cache" };
 const POLL_MS = 30_000;
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -501,6 +501,14 @@ const avaHtml = (url, login) => (url ? `<img src="${esc(url)}" alt="">` : initia
 
 function chipHtml() {
   if (!signedIn()) {
+    const cached = !S.ready ? read(KEY.chipCache, null) : null;
+    if (cached && cached.login) {
+      const badges = (cached.badges || []).map((id) => ACH_BY_ID[id]).filter(Boolean);
+      return (
+        `<span class="lc-prof-ava">${avaHtml(cached.avatar, cached.login)}</span>` +
+        (badges.length ? `<span class="lc-prof-badges">${badges.map((a) => medalSvg(a, { size: 22 })).join("")}</span>` : `<span class="lc-prof-login">${esc(cached.login)}</span>`)
+      );
+    }
     const n = Object.keys(guest().unlocked).length;
     return `<span class="lc-prof-ava">👤</span><span class="lc-prof-login">${S.ready ? "Войти" : "Профиль"}</span>${n ? `<span class="lc-prof-dot" title="Достижения на этом устройстве">${n}</span>` : ""}`;
   }
@@ -528,13 +536,20 @@ function makeChip() {
 }
 
 function paintChips() {
+  if (signedIn()) {
+    const p = S.data.profile;
+    write(KEY.chipCache, { login: p.login, avatar: p.avatar, badges: p.badges });
+  } else if (S.ready) {
+    write(KEY.chipCache, null);
+  }
   const html = chipHtml();
+  const isGuest = !signedIn() && (S.ready || !read(KEY.chipCache, null)?.login);
   for (const c of document.querySelectorAll(".lc-prof")) {
     if (c.dataset.html !== html) {
       c.innerHTML = html;
       c.dataset.html = html;
     }
-    c.classList.toggle("is-guest", !signedIn());
+    c.classList.toggle("is-guest", isGuest);
   }
 }
 

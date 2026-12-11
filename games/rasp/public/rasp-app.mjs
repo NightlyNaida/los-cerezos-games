@@ -122,9 +122,18 @@ const profileFace = () => {
   }
 };
 function avatarPicker(sel, taken = []) {
-  if (profileFace()) return `<p class="muted">Вместо наколки за столом будет твоя аватарка из профиля.</p>`;
   const usedCh = new Set(taken.map((a) => a?.ch));
   const usedCol = new Set(taken.map((a) => a?.color));
+  if (profileFace()) {
+    return `<div class="picker">
+      <p class="muted" style="margin:0 0 0.35rem">Вместо наколки за столом будет твоя аватарка из профиля. Цвет можно сменить, чтобы уступить друзьям:</p>
+      <div class="pick-label">Цвет</div>
+      <div class="pick-colors">${AVATAR_COLORS.map(
+        (c, i) => `<button class="pick-col ${sel.color === i ? "on" : ""}" style="--ac:${c.hex}" data-do="avColor" data-i="${i}" ${usedCol.has(i) ? "disabled" : ""}
+          title="${c.name}${usedCol.has(i) ? " · занято" : ""}" aria-label="${c.name}" aria-pressed="${sel.color === i}"></button>`,
+      ).join("")}</div>
+    </div>`;
+  }
   return `<div class="picker">
     <div class="pick-label">Наколка</div>
     <div class="pick-chars">${CHARACTERS.map(

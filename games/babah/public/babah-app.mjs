@@ -86,10 +86,18 @@ function noise(kind) {
 }
 const chime = () => tone([523, 784], "triangle", 0.16, 0.09);
 
+const profileFace = () => {
+  try {
+    return localStorage.getItem("msc:profile-avatar");
+  } catch {
+    return null;
+  }
+};
+
 const S = {
   screen: "home",
   name: store.get("name") || "",
-  avatar: validAvatar(store.get("avatar")) ? store.get("avatar") : freeAvatar([]),
+  avatar: validAvatar(store.get("avatar")) ? store.get("avatar") : freeAvatar([], profileFace() ? { ch: AVATARS.length - 1, color: AVATAR_COLORS.length - 1 } : null),
   room: null,
   key: null,
   data: null,
@@ -145,14 +153,7 @@ function cardHtml(c, { cls = "", button = false, attrs = "" } = {}) {
 }
 // У маленьких рубашек (веер соперника) — упрощённый рисунок, у больших — полный.
 const backHtml = (cls = "") => `<div class="card back ${cls}">${/\bxs\b/.test(cls) ? "" : CARD_BACK}</div>`;
-// Своя аватарка из профиля платформы (если есть — выбирать персонажа не нужно).
-const profileFace = () => {
-  try {
-    return localStorage.getItem("msc:profile-avatar");
-  } catch {
-    return null;
-  }
-};
+// Своя аватарка из профиля платформы (см. profileFace выше).
 function avatarHtml(a, cls = "") {
   // Личная аватарка и значки игрока из профиля платформы (если есть) — см. /platform/profile.mjs.
   const key = `av:${a?.ch}:${a?.color}`;
@@ -166,9 +167,17 @@ function gameAvatarHtml(a, cls = "") {
   return `<span class="ava ${cls}" style="--ac:${col.hex}">${AVATARS[a?.ch] || AVATARS[0]}</span>`;
 }
 function avatarPicker(sel, taken = []) {
-  if (profileFace()) return `<p class="muted">Вместо персонажа за столом будет ваша аватарка из профиля.</p>`;
   const usedCh = new Set(taken.map((a) => a?.ch));
   const usedCol = new Set(taken.map((a) => a?.color));
+  if (profileFace()) {
+    return `<div class="picker">
+      <p class="muted" style="margin:0 0 0.35rem">Вместо персонажа за столом будет ваша аватарка из профиля. Цвет рамки можно сменить, чтобы не занимать нужный друзьям:</p>
+      <div class="pick-label">Цвет рамки</div>
+      <div class="pick-colors">${AVATAR_COLORS.map(
+        (c, i) => `<button class="pick-col ${sel.color === i ? "on" : ""}" style="--ac:${c.hex}" data-do="avColor" data-i="${i}" ${usedCol.has(i) ? "disabled" : ""} title="${c.name}" aria-label="${c.name}"></button>`,
+      ).join("")}</div>
+    </div>`;
+  }
   return `<div class="picker">
     <div class="pick-label">Персонаж</div>
     <div class="pick-chars">${AVATARS.map(
@@ -186,7 +195,7 @@ function render() {
   document.title = TITLE;
   if (S.screen === "home") return renderHome();
   if (S.screen === "join") return renderJoin();
-  if (S.screen === "practice") return renderTable(practiceCtx());
+  if (S.screen === "practice") { renderTable(practiceCtx()); syncPanelSnow(); return; }
   if (S.screen === "online") {
     const d = S.data;
     if (!d) {
@@ -194,7 +203,9 @@ function render() {
       return;
     }
     if (!d.game) return renderLobby(d);
-    return renderTable(onlineCtx(d));
+    renderTable(onlineCtx(d));
+    syncPanelSnow();
+    return;
   }
 }
 
@@ -1142,7 +1153,256 @@ document.addEventListener("keydown", (e) => {
   else if (e.target.id === "nameInput" && S.screen === "join") handlers.joinRoom();
 });
 
+// ---------- Новогодняя ёлка (локальный звук + мелкий снежок над ёлкой) ----------
+const TREE_SOUND_URL = new URL("./sfx/tree.mp3", import.meta.url).href;
+let treeAudio = null;
+function playTreeSound() {
+  if (!settings.sound) return;
+  try {
+    treeAudio ||= new Audio(TREE_SOUND_URL);
+    if (!treeAudio.paused) {
+      treeAudio.pause();
+      treeAudio.currentTime = 0;
+      return;
+    }
+    treeAudio.currentTime = 0;
+    const p = treeAudio.play();
+    if (p && typeof p.catch === "function") p.catch(() => tone([659, 784, 988, 1319], "triangle", 0.14, 0.08));
+  } catch {
+    tone([659, 784, 988, 1319], "triangle", 0.14, 0.08);
+  }
+}
+function initNewYearTree() {
+  if (matchMedia("(max-width: 720px)").matches) return;
+  if (document.querySelector(".ny-tree-wrap")) return;
+  const wrap = document.createElement("div");
+  wrap.className = "ny-tree-wrap";
+  const snow = document.createElement("div");
+  snow.className = "ny-snow";
+  snow.setAttribute("aria-hidden", "true");
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "ny-tree-btn";
+  btn.title = "Нажми на ёлку!";
+  btn.setAttribute("aria-label", "Новогодняя ёлка");
+  btn.innerHTML = `<img src="${new URL("./ny-tree.png", import.meta.url).href}" alt="Новогодняя ёлка" />`;
+
+  let snowActive = false;
+  btn.addEventListener("click", () => {
+    playTreeSound();
+    btn.classList.remove("ringing");
+    void btn.offsetWidth;
+    btn.classList.add("ringing");
+    if (!snowActive) {
+      snowActive = true;
+      for (let i = 0; i < 48; i++) {
+        const f = document.createElement("i");
+        f.className = "ny-flake";
+        const sz = 2 + Math.random() * 3.2;
+        f.style.cssText =
+          `left:${(5 + Math.random() * 90).toFixed(1)}%;width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px;` +
+          `--dur:${(3.2 + Math.random() * 2.8).toFixed(2)}s;--del:${(-Math.random() * 3.5).toFixed(2)}s;` +
+          `--drift:${(-18 + Math.random() * 36).toFixed(1)}px;--op:${(0.55 + Math.random() * 0.4).toFixed(2)}`;
+        snow.appendChild(f);
+      }
+    }
+  });
+
+  wrap.append(snow, btn);
+  document.body.appendChild(wrap);
+}
+
+// ---------- Накопление снега на панели и Дед Мороз с лопатой ----------
+const isMobile = () => matchMedia("(max-width: 720px)").matches;
+const MAX_PANEL_SNOW = 15;
+let panelSnowH = 2;
+let shoveling = false;
+const SHOVELER_SVG = `<svg viewBox="0 0 64 64" fill="none">
+  <path d="M21 19c1-9 6-14 13-13 5 .8 9 5 10 13H21Z" fill="#d92638" stroke="#1c1210" stroke-width="2.5"/>
+  <circle cx="44" cy="11" r="4" fill="#fff" stroke="#1c1210" stroke-width="2.2"/>
+  <rect x="18" y="17" width="28" height="5.5" rx="2.7" fill="#fff" stroke="#1c1210" stroke-width="2.3"/>
+  <circle cx="32" cy="25" r="9.5" fill="#ffd2a6" stroke="#1c1210" stroke-width="2.4"/>
+  <circle cx="28.5" cy="24" r="1.6" fill="#1c1210"/><circle cx="35.5" cy="24" r="1.6" fill="#1c1210"/>
+  <circle cx="26" cy="27" r="2" fill="#f27d7d" opacity=".65"/><circle cx="38" cy="27" r="2" fill="#f27d7d" opacity=".65"/>
+  <path d="M22 27c0 6 4.5 11 10 11s10-5 10-11c-2.5 2-6 2.5-10 2.5S24.5 29 22 27Z" fill="#fff" stroke="#1c1210" stroke-width="2.2" stroke-linejoin="round"/>
+  <rect x="21" y="34" width="22" height="17" rx="6" fill="#d92638" stroke="#1c1210" stroke-width="2.5"/>
+  <rect x="29" y="35" width="6" height="15" rx="2" fill="#fff"/>
+  <rect x="20" y="42" width="24" height="4" rx="1.5" fill="#f5b52e" stroke="#1c1210" stroke-width="2"/>
+  <rect x="20" y="48" width="24" height="4" rx="2" fill="#fff" stroke="#1c1210" stroke-width="2"/>
+  <g class="ny-arm">
+    <path d="M21 37L11 27" stroke="#d92638" stroke-width="6" stroke-linecap="round"/>
+    <path d="M21 37L11 27" stroke="#1c1210" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="10.5" cy="26.5" r="3.5" fill="#fff" stroke="#1c1210" stroke-width="2"/>
+  </g>
+  <rect x="23" y="52" width="6.5" height="7" rx="2" fill="#1c1210"/>
+  <rect x="34.5" y="52" width="6.5" height="7" rx="2" fill="#1c1210"/>
+  <path d="M41 40L54 31" stroke="#8b5a2b" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M51 27l9 5-4 8-9-5 4-8Z" fill="#cfd8e3" stroke="#1c1210" stroke-width="2.3" stroke-linejoin="round"/>
+</svg>`;
+
+function spawnSnowPuff(x, y, dir) {
+  if (isMobile()) return;
+  const p = document.createElement("i");
+  p.className = "ny-puff";
+  p.style.left = `${x}px`;
+  p.style.top = `${y}px`;
+  document.body.appendChild(p);
+  p.animate(
+    [
+      { transform: "translate(0,0) scale(1)", opacity: 0.95 },
+      { transform: `translate(${dir * (18 + Math.random() * 24)}px, ${-18 - Math.random() * 18}px) scale(0.7)`, opacity: 0.85, offset: 0.45 },
+      { transform: `translate(${dir * (30 + Math.random() * 34)}px, 28px) scale(0.3)`, opacity: 0 },
+    ],
+    { duration: 520, easing: "ease-out" },
+  ).finished.then(() => p.remove(), () => p.remove());
+}
+
+function syncPanelSnow() {
+  if (isMobile()) return;
+  const center = $("#app .center");
+  if (!center) return;
+  let bar = center.querySelector(".ny-panel-snow");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.className = "ny-panel-snow";
+    bar.setAttribute("aria-hidden", "true");
+    center.appendChild(bar);
+  }
+  bar.classList.toggle("on", panelSnowH > 0.5);
+  bar.style.setProperty("--snow-h", `${panelSnowH.toFixed(1)}px`);
+}
+
+async function farewellAnim(el, x, y) {
+  const kinds = ["wave", "jump", "spin", "bow"];
+  const kind = kinds[Math.floor(Math.random() * kinds.length)];
+  if (kind === "wave") {
+    el.classList.add("waving");
+    await new Promise((r) => setTimeout(r, 1150));
+    el.classList.remove("waving");
+  } else if (kind === "jump") {
+    await el.animate(
+      [
+        { left: `${x}px`, top: `${y}px`, transform: "scale(1)" },
+        { left: `${x}px`, top: `${y - 26}px`, transform: "scale(1.06)", offset: 0.25 },
+        { left: `${x}px`, top: `${y}px`, transform: "scale(1)", offset: 0.5 },
+        { left: `${x}px`, top: `${y - 22}px`, transform: "scale(1.06)", offset: 0.75 },
+        { left: `${x}px`, top: `${y}px`, transform: "scale(1)" },
+      ],
+      { duration: 950, easing: "ease-in-out", fill: "forwards" },
+    ).finished;
+  } else if (kind === "spin") {
+    await el.animate(
+      [
+        { left: `${x}px`, top: `${y}px`, transform: "scaleX(1)" },
+        { left: `${x}px`, top: `${y - 12}px`, transform: "scaleX(-1)", offset: 0.35 },
+        { left: `${x}px`, top: `${y}px`, transform: "scaleX(1)", offset: 0.7 },
+        { left: `${x}px`, top: `${y}px`, transform: "scaleX(1)" },
+      ],
+      { duration: 850, easing: "ease-in-out", fill: "forwards" },
+    ).finished;
+  } else {
+    await el.animate(
+      [
+        { left: `${x}px`, top: `${y}px`, transform: "rotate(0deg)" },
+        { left: `${x}px`, top: `${y + 3}px`, transform: "rotate(14deg)", offset: 0.4 },
+        { left: `${x}px`, top: `${y}px`, transform: "rotate(0deg)" },
+      ],
+      { duration: 850, easing: "ease-in-out", fill: "forwards" },
+    ).finished;
+  }
+}
+
+async function runShoveler() {
+  if (isMobile()) return;
+  const center = $("#app .center");
+  if (!center || shoveling) return;
+  shoveling = true;
+  const r = center.getBoundingClientRect();
+  const topY = r.top - 52;
+  const leftX = r.left + 16;
+  const rightX = r.right - 68;
+  const el = document.createElement("div");
+  el.className = "ny-shoveler";
+  el.innerHTML = SHOVELER_SVG;
+  document.body.appendChild(el);
+
+  const move = (fromX, fromY, toX, toY, dur, face = 1) =>
+    el.animate(
+      [
+        { left: `${fromX}px`, top: `${fromY}px`, transform: `scaleX(${face})` },
+        { left: `${toX}px`, top: `${toY}px`, transform: `scaleX(${face})` },
+      ],
+      { duration: dur, easing: "ease-in-out", fill: "forwards" },
+    ).finished;
+
+  try {
+    // 1. Выпрыгивает с правого края экрана на панель
+    await el.animate(
+      [
+        { left: `${window.innerWidth + 20}px`, top: `${topY - 30}px`, transform: "scaleX(-1)" },
+        { left: `${(window.innerWidth + rightX) / 2}px`, top: `${topY - 70}px`, transform: "scaleX(-1)", offset: 0.5 },
+        { left: `${rightX}px`, top: `${topY}px`, transform: "scaleX(-1)" },
+      ],
+      { duration: 520, easing: "ease-out", fill: "forwards" },
+    ).finished;
+
+    // 2. Идёт влево с лопатой, счищая снег
+    el.classList.add("walking");
+    const puffTimer = setInterval(() => {
+      const cr = el.getBoundingClientRect();
+      spawnSnowPuff(cr.left + 8, cr.bottom - 10, -1);
+      panelSnowH = Math.max(2, panelSnowH - 1.3);
+      syncPanelSnow();
+    }, 180);
+    await move(rightX, topY, leftX, topY, 1550, -1);
+    clearInterval(puffTimer);
+
+    // 3. Разворачивается и идёт обратно вправо, дочищая панель
+    const puffTimer2 = setInterval(() => {
+      const cr = el.getBoundingClientRect();
+      spawnSnowPuff(cr.right - 8, cr.bottom - 10, 1);
+      panelSnowH = Math.max(0, panelSnowH - 1.2);
+      syncPanelSnow();
+    }, 180);
+    await move(leftX, topY, rightX, topY, 1350, 1);
+    clearInterval(puffTimer2);
+    panelSnowH = 0;
+    syncPanelSnow();
+    el.classList.remove("walking");
+
+    // 4. Останавливается и делает случайную прощальную анимацию
+    await farewellAnim(el, rightX, topY);
+
+    // 5. Спрыгивает обратно за край экрана
+    await el.animate(
+      [
+        { left: `${rightX}px`, top: `${topY}px`, transform: "scaleX(1)" },
+        { left: `${(window.innerWidth + rightX) / 2}px`, top: `${topY - 65}px`, transform: "scaleX(1)", offset: 0.45 },
+        { left: `${window.innerWidth + 30}px`, top: `${topY + 20}px`, transform: "scaleX(1)" },
+      ],
+      { duration: 480, easing: "ease-in", fill: "forwards" },
+    ).finished;
+  } finally {
+    el.remove();
+    shoveling = false;
+  }
+}
+
+setInterval(() => {
+  if (isMobile()) return;
+  const center = $("#app .center");
+  if (!center || shoveling) return;
+  panelSnowH = Math.min(MAX_PANEL_SNOW, panelSnowH + 0.35);
+  syncPanelSnow();
+  // Появляется только когда накопилось 50%–100% снега, со случайным шансом.
+  if (panelSnowH >= MAX_PANEL_SNOW * 0.5) {
+    const chance = (panelSnowH - MAX_PANEL_SNOW * 0.45) * 0.045;
+    if (Math.random() < chance) runShoveler();
+  }
+}, 4000);
+
 // ---------- Старт ----------
+initNewYearTree();
 const code = new URLSearchParams(location.search).get("room")?.toUpperCase();
 if (code && /^[A-Z0-9]{6}$/.test(code)) {
   const key = store.get("key:" + code);

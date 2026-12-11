@@ -132,8 +132,13 @@ function avatarHtml(a, cls = "") {
   return window.lcMedals ? window.lcMedals(key, html) : html;
 }
 function avatarPicker(sel, taken = []) {
-  if (profileFace()) return `<p class="muted">За столом будет ваша аватарка из профиля.</p>`;
   const usedCh = new Set(taken.map((a) => a?.ch)), usedCol = new Set(taken.map((a) => a?.color));
+  if (profileFace()) {
+    return `<div class="picker">
+      <p class="muted" style="margin:0 0 0.35rem">За столом будет ваша аватарка из профиля. Цвет рамки можно сменить, чтобы уступить друзьям:</p>
+      <div class="pick-row">${COLORS.map((c, i) => `<button class="pick-col ${sel.color === i ? "on" : ""}" style="--ac:${c}" data-do="avColor" data-i="${i}" ${usedCol.has(i) ? "disabled" : ""} aria-label="Цвет ${i + 1}"></button>`).join("")}</div>
+    </div>`;
+  }
   return `<div class="picker">
     <div class="pick-row">${AVATARS.map((e, i) => `<button class="pick-ch ${sel.ch === i ? "on" : ""}" data-do="avChar" data-i="${i}" ${usedCh.has(i) ? "disabled" : ""}>${avatarHtml({ ch: i, color: sel.color })}</button>`).join("")}</div>
     <div class="pick-row">${COLORS.map((c, i) => `<button class="pick-col ${sel.color === i ? "on" : ""}" style="--ac:${c}" data-do="avColor" data-i="${i}" ${usedCol.has(i) ? "disabled" : ""} aria-label="Цвет ${i + 1}"></button>`).join("")}</div>
@@ -298,7 +303,7 @@ function renderLobby(d) {
         }
         <button class="btn" data-do="leave">Выйти из комнаты</button>
       </section>
-      ${mine && !profileFace() ? `<section class="panel"><h2>Ваш персонаж</h2>${avatarPicker(mine.avatar || S.avatar, taken)}</section>` : ""}
+      ${mine ? `<section class="panel"><h2>Ваш персонаж</h2>${avatarPicker(mine.avatar || S.avatar, taken)}</section>` : ""}
     </main>`,
   );
 }

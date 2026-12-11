@@ -437,27 +437,27 @@ function cs2Frame(tier, id) {
 
 // 3D-медали в стиле CS2 (нарезанные PNG из ./medals/).
 const MEDAL_IMG = {
-  "all.tried6": "all-map", "all.played10": "all-gamepad", "all.played50": "all-joystick",
-  "all.played100": "all-flame", "all.played500": "all-volcano",
-  "all.won10": "all-medal3", "all.won50": "all-medal2", "all.won100": "all-medal1", "all.won250": "all-crown",
+  "all.tried6": "all-map", "all.tried7": "all-tried7", "all.played10": "all-gamepad", "all.played50": "all-joystick",
+  "all.played100": "all-flame", "all.played500": "all-volcano", "all.played1000": "all-played1000",
+  "all.won10": "all-medal3", "all.won50": "all-medal2", "all.won100": "all-medal1", "all.won250": "all-crown", "all.won500": "all-won500",
 
-  "monopoly.first": "monopoly-dice", "monopoly.win": "trophy-blue", "monopoly.played10": "monopoly-briefcase",
+  "monopoly.first": "monopoly-dice", "monopoly.win": "trophy-blue", "monopoly.played10": "monopoly-briefcase", "monopoly.played50": "monopoly-played50",
   "monopoly.win10": "monopoly-bank", "monopoly.win25": "monopoly-city", "monopoly.set": "monopoly-houses",
   "monopoly.sets3": "all-map", "monopoly.hotel": "monopoly-hotel", "monopoly.props": "monopoly-scroll",
-  "monopoly.cash": "monopoly-moneybag", "monopoly.cash2": "monopoly-gem", "monopoly.jail": "monopoly-bars",
+  "monopoly.cash": "monopoly-moneybag", "monopoly.cash2": "monopoly-gem", "monopoly.cash3": "monopoly-cash3", "monopoly.jail": "monopoly-bars", "monopoly.jail5": "monopoly-jail5",
   "monopoly.auction": "monopoly-gavel", "monopoly.upgrader": "monopoly-upgrader", "monopoly.bankrupt": "monopoly-bankrupt",
 
   "flip.first": "flip-card", "flip.win": "flip-trophy", "flip.played25": "flip-coffee",
   "flip.win10": "flip-tophat", "flip.win50": "flip-crown", "flip.rounds50": "flip-loop",
-  "flip.double": "flip-cards2", "flip.triple": "flip-cards3", "flip.flips": "flip-sunmoon",
-  "flip.catch": "flip-eyes", "flip.caught": "flip-zipped", "flip.big": "flip-moneybag",
+  "flip.double": "flip-cards2", "flip.triple": "flip-cards3", "flip.flips": "flip-sunmoon", "flip.flips100": "flip-flips100",
+  "flip.catch": "flip-eyes", "flip.catch10": "flip-catch10", "flip.caught": "flip-zipped", "flip.big": "flip-moneybag",
   "flip.snow": "flip-snowman", "flip.crowd": "flip-people", "flip.dry": "flip-ice",
 
   "mafia.first": "mafia-cocktail", "mafia.win": "trophy-blue", "mafia.played25": "mafia-detective",
-  "mafia.win10": "mafia-cocktail", "mafia.win50": "flip-tophat", "mafia.mafia": "mafia-pistol",
+  "mafia.win10": "mafia-cocktail", "mafia.win50": "flip-tophat", "mafia.mafia": "mafia-pistol", "mafia.mafia10": "mafia-mafia10",
   "mafia.don": "mafia-rose", "mafia.citizen": "mafia-flutes", "mafia.sheriff": "monopoly-magnifier",
   "mafia.doctor": "mafia-medcross", "mafia.beauty": "babah-adult", "mafia.maniac": "mafia-knife",
-  "mafia.alive": "mafia-detective", "mafia.firstnight": "mafia-coffin", "mafia.chat": "alias-megaphone",
+  "mafia.alive": "mafia-detective", "mafia.firstnight": "mafia-coffin", "mafia.chat": "alias-megaphone", "mafia.chat500": "mafia-chat500",
 
   "rasp.first": "flip-card", "rasp.win": "all-medal1", "rasp.win10": "babah-wash",
   "rasp.win50": "all-crown", "rasp.safe25": "mafia-detective", "rasp.loser": "flip-eyes",
@@ -468,18 +468,18 @@ const MEDAL_IMG = {
   "babah.first": "babah-sock", "babah.win": "babah-gradcap", "babah.played25": "babah-bed",
   "babah.win10": "babah-books", "babah.win50": "babah-medalstar", "babah.safe25": "babah-sneaker",
   "babah.lost": "babah-lost", "babah.lost10": "babah-zzz", "babah.drop": "babah-drop",
-  "babah.nope": "babah-nope", "babah.dump": "babah-dump", "babah.keys": "babah-keys",
-  "babah.wash": "babah-wash", "babah.adult": "babah-adult", "babah.big": "babah-big",
+  "babah.nope": "babah-nope", "babah.nope50": "babah-nope50", "babah.dump": "babah-dump", "babah.dump100": "babah-dump100", "babah.keys": "babah-keys",
+  "babah.wash": "babah-wash", "babah.wash30": "babah-wash30", "babah.adult": "babah-adult", "babah.big": "babah-big",
 
   "podval.first": "podval-radiation", "podval.win": "trophy-blue", "podval.played25": "podval-radio",
   "podval.win10": "podval-backpack", "podval.win30": "podval-biohazard", "podval.inside": "monopoly-houses",
   "podval.inside10": "babah-bed", "podval.ark": "podval-rocket", "podval.out": "podval-vault",
   "podval.revenge": "mafia-knife", "podval.firstout": "babah-sneaker", "podval.lot": "monopoly-dice",
-  "podval.special": "cards-gold", "podval.expose": "monopoly-scroll", "podval.crowd": "podval-radiation",
+  "podval.special": "cards-gold", "podval.special25": "podval-special25", "podval.expose": "monopoly-scroll", "podval.crowd": "podval-radiation",
 
   "obyasnyalovo.first": "alias-megaphone", "obyasnyalovo.win": "flip-trophy", "obyasnyalovo.played25": "flip-people",
   "obyasnyalovo.win10": "babah-medalstar", "obyasnyalovo.win50": "flip-crown", "obyasnyalovo.guess50": "alias-bulbbrain",
-  "obyasnyalovo.guess300": "alias-bulbbrain", "obyasnyalovo.explain100": "alias-megaphone", "obyasnyalovo.streak5": "all-flame",
+  "obyasnyalovo.guess300": "alias-bulbbrain", "obyasnyalovo.explain100": "alias-megaphone", "obyasnyalovo.explain500": "alias-explain500", "obyasnyalovo.streak5": "all-flame",
   "obyasnyalovo.streak8": "podval-rocket", "obyasnyalovo.draw": "monopoly-scroll", "obyasnyalovo.gest": "alias-megaphone",
   "obyasnyalovo.emoji": "flip-bolt", "obyasnyalovo.three": "flip-cards3", "obyasnyalovo.skip": "flip-bolt",
 };

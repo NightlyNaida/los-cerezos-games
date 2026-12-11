@@ -369,22 +369,20 @@ button.lc-pd-ach:hover { border-color: var(--pd-line); }
 }
 .lc-seat-medals {
   position: absolute;
-  left: 50%;
-  bottom: -12%;
   left: auto;
-  right: -12%;
+  right: -14%;
+  bottom: -14%;
   transform: none;
-  transform: translateX(-50%);
   display: flex;
   pointer-events: none;
   z-index: 2;
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
 }
-.lc-seat-medals svg {
-  width: 18px;
-  height: 18px;
-  width: clamp(16px, 44cqw, 32px);
-  height: clamp(16px, 44cqw, 32px);
+.lc-seat-medals .lc-medal,
+.lc-seat-medals svg,
+.lc-seat-medals img {
+  width: clamp(20px, 56cqw, 40px);
+  height: clamp(20px, 56cqw, 40px);
   margin: 0 -2px;
   display: block;
 }

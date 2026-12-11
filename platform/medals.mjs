@@ -4,10 +4,10 @@
 import { GAMES } from "./achievements.mjs";
 
 const METALS = {
-  1: ["#ffd9ad", "#c07a3c", "#6e3915", "#3b1c08"],
-  2: ["#ffffff", "#c9d1da", "#79838f", "#3a4048"],
-  3: ["#fff6c2", "#f1c346", "#a66f10", "#5a3a05"],
-  4: ["#f2fdff", "#8fe3ff", "#8a6bff", "#2c1f6e"],
+  1: ["#ffe1b5", "#c87d3b", "#7a3f14", "#3d1c06"],
+  2: ["#ffffff", "#d2dbe4", "#7b8896", "#39424d"],
+  3: ["#fff7c2", "#f5c43d", "#b5760a", "#5c3602"],
+  4: ["#ffffff", "#7ef2ff", "#6e6aff", "#271b75"],
 };
 
 const pt = (r, a) => [50 + r * Math.cos(a), 50 + r * Math.sin(a)];
@@ -29,43 +29,39 @@ const GEMS = {
   6: ["#ffc8c0", "#e0392b", "#7a120b"],
 };
 
-// Медаль за стаж: золотые лучи, золотая звезда-оправа и гранёная звезда-камень.
+// Медаль за стаж в стиле Service Medal (CS2): гранёная звезда, боковые крылья-шевроны и кристалл в центре.
 function serviceSvg(ach, size, title) {
   const g = GEMS[ach.service] || GEMS[1];
   const id = "lcs" + ++uid;
-  const rays = Array.from({ length: 16 }, (_, i) => {
-    const a = (i * Math.PI) / 8 - Math.PI / 2;
-    const long = i % 2 === 0;
-    const r = long ? 49 : 43;
-    const w = long ? 0.2 : 0.16;
-    return `<path d="${poly([pt(18, a - w), pt(r - 3, a - 0.02), pt(r, a), pt(r - 3, a + 0.02), pt(18, a + w)])}"/>`;
+  const rays = Array.from({ length: 12 }, (_, i) => {
+    const a = (i * Math.PI) / 6 - Math.PI / 2;
+    const r = i % 2 === 0 ? 48 : 39;
+    return `<path d="${poly([[50, 50], pt(20, a - 0.14), pt(r, a), pt(20, a + 0.14)])}" fill="url(#${id}g)" stroke="#4a3004" stroke-width=".7"/>`;
   }).join("");
-  const outer = star(5, 36, 17);
-  const frame = star(5, 30, 14);
-  // Грани камня: от центра к каждой вершине звезды, через одну светлая и тёмная.
-  const gemPts = Array.from({ length: 10 }, (_, i) => pt(i % 2 ? 10.5 : 23.5, -Math.PI / 2 + (i * Math.PI) / 5));
+  const wings =
+    `<path d="M8 46L26 38L23 50L28 60L10 56Z" fill="url(#${id}h)" stroke="#4a3004" stroke-width="1"/>` +
+    `<path d="M92 46L74 38L77 50L72 60L90 56Z" fill="url(#${id}h)" stroke="#4a3004" stroke-width="1"/>`;
+  const gemPts = Array.from({ length: 10 }, (_, i) => pt(i % 2 ? 11 : 24, -Math.PI / 2 + (i * Math.PI) / 5));
   const facets = gemPts
     .map((p, i) => {
       const q = gemPts[(i + 1) % 10];
       const lit = (i % 2 === 0) === (i < 5);
-      return `<path d="${poly([[50, 51], p, q])}" fill="${lit ? g[0] : g[2]}" opacity="${lit ? 0.85 : 0.75}"/>`;
+      return `<path d="${poly([[50, 50], p, q])}" fill="${lit ? g[0] : g[2]}" opacity="${lit ? 0.85 : 0.78}"/>`;
     })
     .join("");
   return (
     `<svg class="lc-medal lc-medal-service" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${esc(ach.name)}">` +
     (title ? `<title>${esc(ach.name)}</title>` : "") +
     `<defs>` +
-    `<linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4b8"/><stop offset=".4" stop-color="#f0c040"/><stop offset=".75" stop-color="#b8820f"/><stop offset="1" stop-color="#6e4a05"/></linearGradient>` +
-    `<linearGradient id="${id}h" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff4b8"/><stop offset=".5" stop-color="#d9a72a"/><stop offset="1" stop-color="#7a5208"/></linearGradient>` +
+    `<linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c4"/><stop offset=".45" stop-color="#f2c13e"/><stop offset=".85" stop-color="#a86d0a"/><stop offset="1" stop-color="#5c3803"/></linearGradient>` +
+    `<linearGradient id="${id}h" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4b8"/><stop offset=".5" stop-color="#d49e22"/><stop offset="1" stop-color="#6e4806"/></linearGradient>` +
     `</defs>` +
-    `<g fill="url(#${id}g)" stroke="#6e4a05" stroke-width=".5" stroke-linejoin="round">${rays}</g>` +
-    `<circle cx="50" cy="51" r="17" fill="url(#${id}h)" stroke="#6e4a05" stroke-width=".6"/>` +
-    `<path d="${outer}" fill="url(#${id}g)" stroke="#5a3c04" stroke-width="1.2" stroke-linejoin="round" transform="translate(0 1)"/>` +
-    `<path d="${frame}" fill="url(#${id}h)" stroke="#5a3c04" stroke-width=".8" stroke-linejoin="round" transform="translate(0 1)"/>` +
-    `<path d="${poly(gemPts)}" fill="${g[1]}" stroke="${g[2]}" stroke-width=".8" stroke-linejoin="round" transform="translate(0 1)"/>` +
-    `<g transform="translate(0 1)">${facets}</g>` +
-    `<path d="M44 36l3 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>` +
-    `<circle cx="50" cy="51" r="2.2" fill="#fff" opacity=".7"/>` +
+    wings +
+    rays +
+    `<polygon points="50,18 76,34 76,66 50,82 24,66 24,34" fill="url(#${id}h)" stroke="#4a3004" stroke-width="1.3"/>` +
+    `<path d="${poly(gemPts)}" fill="${g[1]}" stroke="${g[2]}" stroke-width=".9"/>` +
+    facets +
+    `<path d="M41 37L46 43" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>` +
     `</svg>`
   );
 }
@@ -364,17 +360,149 @@ function lighten(hex, k) {
   const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (255 - v) * k));
   return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
 }
+function darken(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * (1 - k)));
+  return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
 
-// ach — запись из ACHIEVEMENTS. Возвращает строку <svg>.
+// Оправа в стиле значков и медалей Counter-Strike 2 (гранёные щиты, крылья, шевроны и звёздные лучи).
+function cs2Frame(tier, id) {
+  const m = `url(#${id}m)`;
+  const m2 = `url(#${id}d)`;
+  const g = `url(#${id}e)`;
+  const edge = "#101318";
+
+  if (tier === 1) {
+    // Бронза: тактический шестиугольный жетон с фасками и нижним шевроном.
+    return (
+      `<polygon points="50,6 88,24 88,64 50,94 12,64 12,24" fill="${edge}" transform="translate(0 2.5)" opacity=".38"/>` +
+      `<polygon points="50,6 88,24 88,64 50,94 12,64 12,24" fill="${m}" stroke="${edge}" stroke-width="2.4" stroke-linejoin="round"/>` +
+      `<polygon points="50,6 88,24 50,50 12,24" fill="#fff" opacity=".16"/>` +
+      `<polygon points="50,94 88,64 50,50 12,64" fill="#000" opacity=".2"/>` +
+      `<polygon points="50,15 79,29 79,61 50,84 21,61 21,29" fill="${g}" stroke="${edge}" stroke-width="1.8" stroke-linejoin="round"/>` +
+      `<path d="M32 82L50 93L68 82L64 76L50 85L36 76Z" fill="${m2}" stroke="${edge}" stroke-width="1.6"/>`
+    );
+  }
+
+  if (tier === 2) {
+    // Серебро: крылатый пин с острым щитом и верхним гребнем (в духе пинов/рангов CS2).
+    const wings =
+      `<path d="M3 34L26 30L24 41L6 44Z M7 47L25 44L23 54L11 56Z M13 59L26 56L26 65L18 67Z" fill="${m}" stroke="${edge}" stroke-width="1.7" stroke-linejoin="round"/>` +
+      `<path d="M97 34L74 30L76 41L94 44Z M93 47L75 44L77 54L89 56Z M87 59L74 56L74 65L82 67Z" fill="${m}" stroke="${edge}" stroke-width="1.7" stroke-linejoin="round"/>`;
+    const shield = "M50 10L82 22L78 62L50 90L22 62L18 22Z";
+    const inner = "M50 18L73 27L70 58L50 80L30 58L27 27Z";
+    return (
+      wings +
+      `<path d="${shield}" transform="translate(0 2.5)" fill="${edge}" opacity=".35"/>` +
+      `<path d="${shield}" fill="${m}" stroke="${edge}" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<path d="M50 10L82 22L50 50L18 22Z" fill="#fff" opacity=".2"/>` +
+      `<path d="${inner}" fill="${g}" stroke="${edge}" stroke-width="1.8" stroke-linejoin="round"/>` +
+      `<polygon points="50,6 57,14 50,18 43,14" fill="#fff" stroke="${edge}" stroke-width="1.4"/>`
+    );
+  }
+
+  if (tier === 3) {
+    // Золото: золотой орден CS2 с распахнутыми крыльями, звездой-подложкой и шевронами.
+    const wings =
+      `<path d="M2 24L30 28L27 38L5 34Z M5 38L28 40L26 49L9 47Z M11 51L28 52L27 60L16 59Z M18 63L30 62L32 70L24 71Z" fill="${m}" stroke="${edge}" stroke-width="1.7" stroke-linejoin="round"/>` +
+      `<path d="M98 24L70 28L73 38L95 34Z M95 38L72 40L74 49L91 47Z M89 51L72 52L73 60L84 59Z M82 63L70 62L68 70L76 71Z" fill="${m}" stroke="${edge}" stroke-width="1.7" stroke-linejoin="round"/>`;
+    const starBack = STAR(50, 50, 40, 25, 8);
+    return (
+      wings +
+      `<path d="${starBack}" fill="${m2}" stroke="${edge}" stroke-width="2" stroke-linejoin="round"/>` +
+      `<circle cx="50" cy="50" r="30" fill="${m}" stroke="${edge}" stroke-width="2.2"/>` +
+      `<circle cx="50" cy="50" r="23" fill="${g}" stroke="${edge}" stroke-width="1.8"/>` +
+      `<path d="M35 84L50 95L65 84L61 78L50 86L39 78Z" fill="${m}" stroke="${edge}" stroke-width="1.6"/>`
+    );
+  }
+
+  // Алмаз (tier 4): 12-лучевой бриллиантовый орден Service Medal / Global Elite с острыми крыльями.
+  const rays = Array.from({ length: 12 }, (_, i) => {
+    const a = (i * Math.PI) / 6 - Math.PI / 2;
+    const r = i % 2 === 0 ? 48 : 40;
+    return `<path d="${poly([[50, 50], pt(22, a - 0.16), pt(r, a), pt(22, a + 0.16)])}" fill="${i % 2 ? m2 : m}" stroke="${edge}" stroke-width="1.3" stroke-linejoin="round"/>`;
+  }).join("");
+  const wings =
+    `<path d="M2 22L28 30L24 41L4 34Z M5 41L26 45L24 55L10 52Z" fill="${m}" stroke="${edge}" stroke-width="1.6" stroke-linejoin="round"/>` +
+    `<path d="M98 22L72 30L76 41L96 34Z M95 41L74 45L76 55L90 52Z" fill="${m}" stroke="${edge}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  return (
+    wings +
+    rays +
+    `<polygon points="50,17 77,33 77,67 50,83 23,67 23,33" fill="${m}" stroke="${edge}" stroke-width="2.2" stroke-linejoin="round"/>` +
+    `<polygon points="50,23 71,36 71,64 50,77 29,64 29,36" fill="${g}" stroke="${edge}" stroke-width="1.6" stroke-linejoin="round"/>` +
+    `<polygon points="50,23 71,36 50,50 29,36" fill="#fff" opacity=".2"/>`
+  );
+}
+
+// 3D-медали в стиле CS2 (нарезанные PNG из ./medals/).
+const MEDAL_IMG = {
+  "all.tried6": "all-map", "all.played10": "all-gamepad", "all.played50": "all-joystick",
+  "all.played100": "all-flame", "all.played500": "all-volcano",
+  "all.won10": "all-medal3", "all.won50": "all-medal2", "all.won100": "all-medal1", "all.won250": "all-crown",
+
+  "monopoly.first": "monopoly-dice", "monopoly.win": "trophy-blue", "monopoly.played10": "monopoly-briefcase",
+  "monopoly.win10": "monopoly-bank", "monopoly.win25": "monopoly-city", "monopoly.set": "monopoly-houses",
+  "monopoly.sets3": "all-map", "monopoly.hotel": "monopoly-hotel", "monopoly.props": "monopoly-scroll",
+  "monopoly.cash": "monopoly-moneybag", "monopoly.cash2": "monopoly-gem", "monopoly.jail": "monopoly-bars",
+  "monopoly.auction": "monopoly-gavel", "monopoly.upgrader": "monopoly-upgrader", "monopoly.bankrupt": "monopoly-bankrupt",
+
+  "flip.first": "flip-card", "flip.win": "flip-trophy", "flip.played25": "flip-coffee",
+  "flip.win10": "flip-tophat", "flip.win50": "flip-crown", "flip.rounds50": "flip-loop",
+  "flip.double": "flip-cards2", "flip.triple": "flip-cards3", "flip.flips": "flip-sunmoon",
+  "flip.catch": "flip-eyes", "flip.caught": "flip-zipped", "flip.big": "flip-moneybag",
+  "flip.snow": "flip-snowman", "flip.crowd": "flip-people", "flip.dry": "flip-ice",
+
+  "mafia.first": "mafia-cocktail", "mafia.win": "trophy-blue", "mafia.played25": "mafia-detective",
+  "mafia.win10": "mafia-cocktail", "mafia.win50": "flip-tophat", "mafia.mafia": "mafia-pistol",
+  "mafia.don": "mafia-rose", "mafia.citizen": "mafia-flutes", "mafia.sheriff": "monopoly-magnifier",
+  "mafia.doctor": "mafia-medcross", "mafia.beauty": "babah-adult", "mafia.maniac": "mafia-knife",
+  "mafia.alive": "mafia-detective", "mafia.firstnight": "mafia-coffin", "mafia.chat": "alias-megaphone",
+
+  "rasp.first": "flip-card", "rasp.win": "all-medal1", "rasp.win10": "babah-wash",
+  "rasp.win50": "all-crown", "rasp.safe25": "mafia-detective", "rasp.loser": "flip-eyes",
+  "rasp.loser10": "babah-drop", "rasp.accuse": "monopoly-magnifier", "rasp.accuse10": "monopoly-scales",
+  "rasp.false": "flip-zipped", "rasp.close": "monopoly-padlock", "rasp.beat": "babah-nope",
+  "rasp.take": "podval-backpack", "rasp.hard": "alias-bulbbrain", "rasp.six": "flip-people",
+
+  "babah.first": "babah-sock", "babah.win": "babah-gradcap", "babah.played25": "babah-bed",
+  "babah.win10": "babah-books", "babah.win50": "babah-medalstar", "babah.safe25": "babah-sneaker",
+  "babah.lost": "babah-lost", "babah.lost10": "babah-zzz", "babah.drop": "babah-drop",
+  "babah.nope": "babah-nope", "babah.dump": "babah-dump", "babah.keys": "babah-keys",
+  "babah.wash": "babah-wash", "babah.adult": "babah-adult", "babah.big": "babah-big",
+
+  "podval.first": "podval-radiation", "podval.win": "trophy-blue", "podval.played25": "podval-radio",
+  "podval.win10": "podval-backpack", "podval.win30": "podval-biohazard", "podval.inside": "monopoly-houses",
+  "podval.inside10": "babah-bed", "podval.ark": "podval-rocket", "podval.out": "podval-vault",
+  "podval.revenge": "mafia-knife", "podval.firstout": "babah-sneaker", "podval.lot": "monopoly-dice",
+  "podval.special": "cards-gold", "podval.expose": "monopoly-scroll", "podval.crowd": "podval-radiation",
+
+  "obyasnyalovo.first": "alias-megaphone", "obyasnyalovo.win": "flip-trophy", "obyasnyalovo.played25": "flip-people",
+  "obyasnyalovo.win10": "babah-medalstar", "obyasnyalovo.win50": "flip-crown", "obyasnyalovo.guess50": "alias-bulbbrain",
+  "obyasnyalovo.guess300": "alias-bulbbrain", "obyasnyalovo.explain100": "alias-megaphone", "obyasnyalovo.streak5": "all-flame",
+  "obyasnyalovo.streak8": "podval-rocket", "obyasnyalovo.draw": "monopoly-scroll", "obyasnyalovo.gest": "alias-megaphone",
+  "obyasnyalovo.emoji": "flip-bolt", "obyasnyalovo.three": "flip-cards3", "obyasnyalovo.skip": "flip-bolt",
+};
+
+// ach — запись из ACHIEVEMENTS. Возвращает строку <img> (3D CS2 PNG) или <svg> (резерв).
 export function medalSvg(ach, { size = 64, title = true } = {}) {
+  const imgKey = ach.service ? `service-${ach.service}` : MEDAL_IMG[ach.id];
+  if (imgKey) {
+    const src = new URL(`./medals/${imgKey}.png`, import.meta.url).href;
+    const alt = esc(ach.name || "");
+    const ttl = title ? ` title="${alt}"` : "";
+    return `<img class="lc-medal lc-tier-${ach.tier || 1}" src="${src}" width="${size}" height="${size}" alt="${alt}"${ttl} style="object-fit:contain;display:inline-block;vertical-align:middle" loading="lazy" decoding="async" />`;
+  }
   if (ach.service) return serviceSvg(ach, size, title);
   const game = GAMES[ach.game] || GAMES.all;
   const met = METALS[ach.tier] || METALS[1];
   const parts = (GLYPHS[GLYPH_OF[ach.id]] || GLYPHS.medalStar)();
   const id = "lcm" + ++uid;
-  const enamel = lighten(game.enamel, 0.18);
+  const enamelTop = lighten(game.enamel, 0.34);
+  const enamelMid = lighten(game.enamel, 0.08);
+  const enamelBot = darken(game.enamel, 0.32);
   const tr = (p) => (p.tr ? ` transform="${p.tr}"` : "");
-  const OUT = 8; // толщина тёмного контура
+  const OUT = 3.2; // тонкий чёткий тактический контур вместо жирного мультяшного
   let outline = "";
   let body = "";
   for (const p of parts) {
@@ -383,26 +511,33 @@ export function medalSvg(ach, { size = 64, title = true } = {}) {
         ? `<path d="${p.d}"${tr(p)} fill="none" stroke-width="${p.w + OUT}"/>`
         : `<path d="${p.d}"${tr(p)} stroke-width="${OUT}"/>`;
     }
-    if (p.k === "m") body += `<path d="${p.d}"${tr(p)} fill="url(#${id}m)"${p.o ? "" : ` stroke="${INK}" stroke-width="2.5"`}/>`;
-    else if (p.k === "ml") body += `<path d="${p.d}"${tr(p)} fill="none" stroke="url(#${id}m)" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    else if (p.k === "e") body += `<path d="${p.d}"${tr(p)} fill="${enamel}"${p.op ? ` opacity="${p.op}"` : ""}${p.o ? "" : ` stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"`}/>`;
-    else if (p.k === "d") body += `<path d="${p.d}"${tr(p)} fill="${INK}"/>`;
-    else if (p.k === "k") body += `<path d="${p.d}"${tr(p)} fill="none" stroke="${INK}" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"${p.dash ? ` stroke-dasharray="${p.dash}"` : ""}/>`;
-    else if (p.k === "w") body += `<path d="${p.d}"${tr(p)} fill="#fff" opacity=".5"/>`;
-    else if (p.k === "wl") body += `<path d="${p.d}"${tr(p)} fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="${p.w}" stroke-linecap="round"/>`;
+    if (p.k === "m") {
+      body += `<path d="${p.d}"${tr(p)} fill="url(#${id}m)"${p.o ? "" : ` stroke="#101318" stroke-width="1.6"`}/>`;
+    } else if (p.k === "ml") body += `<path d="${p.d}"${tr(p)} fill="none" stroke="url(#${id}m)" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    else if (p.k === "e") body += `<path d="${p.d}"${tr(p)} fill="url(#${id}e)"${p.op ? ` opacity="${p.op}"` : ""}${p.o ? "" : ` stroke="#101318" stroke-width="1.6" stroke-linejoin="round"`}/>`;
+    else if (p.k === "d") body += `<path d="${p.d}"${tr(p)} fill="#101318"/>`;
+    else if (p.k === "k") body += `<path d="${p.d}"${tr(p)} fill="none" stroke="#101318" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"${p.dash ? ` stroke-dasharray="${p.dash}"` : ""}/>`;
+    else if (p.k === "w") body += `<path d="${p.d}"${tr(p)} fill="#fff" opacity=".7"/>`;
+    else if (p.k === "wl") body += `<path d="${p.d}"${tr(p)} fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${p.w}" stroke-linecap="round"/>`;
     else if (p.k === "t")
-      body += `<text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="central" font-size="${p.s}" font-weight="900" font-family="'Arial Black','Segoe UI',system-ui,sans-serif" fill="${p.fill}" stroke="${INK}" stroke-width="${p.fill === INK ? 0 : 1.2}" paint-order="stroke">${esc(p.text)}</text>`;
+      body += `<text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="central" font-size="${p.s}" font-weight="900" font-family="'Arial Black','Segoe UI',system-ui,sans-serif" fill="${p.fill}" stroke="#101318" stroke-width="${p.fill === INK ? 0 : 1.2}" paint-order="stroke">${esc(p.text)}</text>`;
   }
   const sparkle =
     ach.tier === 4
-      ? `<g fill="#fff" stroke="${INK}" stroke-width="1.2"><path d="${STAR(88, 12, 10, 3, 4)}"/><path d="${STAR(10, 84, 7, 2.2, 4)}"/></g>`
+      ? `<g fill="#fff" stroke="#101318" stroke-width=".9"><path d="${STAR(87, 13, 8, 2.2, 4)}"/><path d="${STAR(13, 86, 6, 1.8, 4)}"/></g>`
       : "";
+  const sc = ach.tier === 4 ? 0.42 : ach.tier === 3 ? 0.44 : 0.48;
   return (
-    `<svg class="lc-medal" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${esc(ach.name)}">` +
+    `<svg class="lc-medal lc-tier-${ach.tier}" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${esc(ach.name)}">` +
     (title ? `<title>${esc(ach.name)}</title>` : "") +
-    `<defs><linearGradient id="${id}m" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="${met[0]}"/><stop offset=".5" stop-color="${met[1]}"/><stop offset="1" stop-color="${met[2]}"/></linearGradient></defs>` +
-    `<g transform="translate(50 50) scale(.88) translate(-50 -50)">` +
-    `<g fill="${INK}" stroke="${INK}" stroke-linejoin="round" stroke-linecap="round">${outline}</g>` +
+    `<defs>` +
+    `<linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${met[0]}"/><stop offset=".35" stop-color="${met[1]}"/><stop offset=".75" stop-color="${met[2]}"/><stop offset="1" stop-color="${met[3]}"/></linearGradient>` +
+    `<linearGradient id="${id}d" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${met[1]}"/><stop offset=".6" stop-color="${met[2]}"/><stop offset="1" stop-color="${met[3]}"/></linearGradient>` +
+    `<radialGradient id="${id}e" cx="45%" cy="35%" r="65%"><stop offset="0" stop-color="${enamelTop}"/><stop offset=".55" stop-color="${enamelMid}"/><stop offset="1" stop-color="${enamelBot}"/></radialGradient>` +
+    `</defs>` +
+    cs2Frame(ach.tier, id) +
+    `<g transform="translate(50 50) scale(${sc}) translate(-50 -50)">` +
+    `<g fill="#101318" stroke="#101318" stroke-linejoin="round" stroke-linecap="round">${outline}</g>` +
     body +
     `</g>` +
     sparkle +

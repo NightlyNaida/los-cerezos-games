@@ -201,11 +201,18 @@ function gameAvatarHtml(a, cls = "") {
 
 function avatarPicker(sel, taken = []) {
   const pf = profileFace();
-  if (pf) {
-    return `<div class="me-bar" style="gap:12px">${avatarHtml(sel, "big", pf)}<p class="muted" style="margin:0">Вместо персонажа за столом будет ваша аватарка из профиля.</p></div>`;
-  }
   const usedCh = new Set(taken.map((a) => a?.ch));
   const usedCol = new Set(taken.map((a) => a?.color));
+  if (pf) {
+    return `<div class="picker">
+      <div class="me-bar" style="gap:12px">${avatarHtml(sel, "big", pf)}<p class="muted" style="margin:0">Вместо персонажа за столом будет ваша аватарка из профиля. Цвет рамки можно сменить, чтобы уступить друзьям:</p></div>
+      <div class="pick-label">Цвет рамки</div>
+      <div class="pick-colors">${AVATAR_COLORS.map(
+        (c, i) => `<button class="pick-col ${sel.color === i ? "on" : ""}" style="--ac:${c.hex}" data-do="avColor" data-i="${i}" ${usedCol.has(i) ? "disabled" : ""}
+          title="${c.name}${usedCol.has(i) ? " · занято" : ""}" aria-label="${c.name}" aria-pressed="${sel.color === i}"></button>`,
+      ).join("")}</div>
+    </div>`;
+  }
   return `<div class="picker">
     <div class="pick-label">Персонаж</div>
     <div class="pick-chars">${CHARACTERS.map(

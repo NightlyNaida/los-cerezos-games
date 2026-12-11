@@ -38,6 +38,8 @@ function blank(now) {
   return { v: 1, pub: randomHex(9), created: now, seen: now, avatar: null, avatarRev: 0, badges: [], stats: {}, unlocked: {}, friends: [], incoming: [], outgoing: [], invites: [] };
 }
 
+const SPECIAL_UNLOCKS = { greenlight: ["all.dev"] };
+
 export function createProfileService(store, { now = () => Date.now() } = {}) {
   async function load(id) {
     let p = await store.get(id);
@@ -49,14 +51,23 @@ export function createProfileService(store, { now = () => Date.now() } = {}) {
     return p;
   }
 
-  // Открыть достижения, которые положены по счётчикам (в том числе за стаж). Возвращает id новых.
-  function refreshUnlocks(p) {
+  // Открыть достижения, которые положены по счётчикам (в том числе за стаж) и персональные награды. Возвращает id новых.
+  function refreshUnlocks(p, login = "") {
     const stats = withDerived(p.stats, p.created, now());
     const fresh = [];
     for (const id of unlockedBy(stats)) {
       if (!p.unlocked[id]) {
         p.unlocked[id] = now();
         fresh.push(id);
+      }
+    }
+    const special = SPECIAL_UNLOCKS[String(login || "").trim().toLowerCase()];
+    if (special) {
+      for (const id of special) {
+        if (!p.unlocked[id]) {
+          p.unlocked[id] = now();
+          fresh.push(id);
+        }
       }
     }
     return fresh;
@@ -96,7 +107,7 @@ export function createProfileService(store, { now = () => Date.now() } = {}) {
   // Свой профиль целиком. touch — отметить «был в сети».
   async function me(user, { touch = true } = {}) {
     const p = await load(user.id);
-    const fresh = refreshUnlocks(p);
+    const fresh = refreshUnlocks(p, user.login);
     p.invites = p.invites.filter((x) => now() - x.at < LIMITS.inviteTtl);
     if (touch) p.seen = now();
     await store.put(user.id, p);
@@ -127,7 +138,7 @@ export function createProfileService(store, { now = () => Date.now() } = {}) {
   async function show(login, viewer = null) {
     const acc = await other(login);
     const p = await store.get(acc.id);
-    if (p && refreshUnlocks(p).length) await store.put(acc.id, p); // медаль за стаж могла «дозреть»
+    if (p && refreshUnlocks(p, acc.login).length) await store.put(acc.id, p); // медаль за стаж могла «дозреть»
     const stats = p ? withDerived(p.stats, p.created, now()) : withDerived({}, 0, now());
     const games = {};
     for (const g of PLAY_GAMES) games[g] = { played: stats[g + ".played"] || 0, won: stats[g + ".won"] || 0 };
@@ -181,7 +192,7 @@ export function createProfileService(store, { now = () => Date.now() } = {}) {
         else p.stats[key] = Math.max(old, Math.min(n, LIMITS.maxValue));
       }
     }
-    const fresh = refreshUnlocks(p);
+    const fresh = refreshUnlocks(p, user.login);
     await store.put(user.id, p);
     return { fresh, stats: withDerived(p.stats, p.created, now()), unlocked: p.unlocked };
   }

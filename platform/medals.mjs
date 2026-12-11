@@ -492,7 +492,7 @@ export function medalSvg(ach, { size = 64, title = true } = {}) {
     const src = new URL(`./medals/${imgKey}.png`, import.meta.url).href;
     const alt = esc(ach.name || "");
     const ttl = title ? ` title="${alt}"` : "";
-    return `<img class="lc-medal lc-tier-${ach.tier || 1}" src="${src}" width="${size}" height="${size}" alt="${alt}"${ttl} style="object-fit:contain;display:inline-block;vertical-align:middle" loading="lazy" decoding="async" />`;
+    return `<img class="lc-medal lc-tier-${ach.tier || 1}" src="${src}" width="${size}" height="${size}" alt="${alt}"${ttl} style="object-fit:contain;display:inline-block;vertical-align:middle" decoding="async" />`;
   }
   if (ach.service) return serviceSvg(ach, size, title);
   const game = GAMES[ach.game] || GAMES.all;

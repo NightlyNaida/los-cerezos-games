@@ -213,7 +213,7 @@ button.lc-pd-ach { cursor: pointer; }
 button.lc-pd-ach:hover { border-color: var(--pd-line); }
 .lc-pd-ach.is-picked { border-color: var(--pd-accent); }
 .lc-pd-ach.is-locked .lc-medal { filter: grayscale(1) brightness(0.9); opacity: 0.45; }
-.lc-pd-ach .lc-medal { width: 46px; height: 46px; }
+.lc-pd-ach .lc-medal { width: 46px; height: 46px; overflow: hidden; }
 .lc-pd-ach b { display: block; font-size: 12.5px; line-height: 1.2; }
 .lc-pd-ach span { display: block; font-size: 11.5px; color: var(--pd-muted); line-height: 1.25; margin-top: 2px; }
 .lc-pd-ach i { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--pd-muted); }
@@ -365,7 +365,6 @@ button.lc-pd-ach:hover { border-color: var(--pd-line); }
 .lc-has-medals {
   position: relative !important;
   overflow: visible !important;
-  container-type: inline-size;
 }
 .lc-seat-medals {
   position: absolute;
@@ -373,6 +372,10 @@ button.lc-pd-ach:hover { border-color: var(--pd-line); }
   right: -14%;
   bottom: -14%;
   transform: none;
+  width: 58%;
+  min-width: 20px;
+  max-width: 38px;
+  aspect-ratio: 1;
   display: flex;
   pointer-events: none;
   z-index: 2;
@@ -381,8 +384,8 @@ button.lc-pd-ach:hover { border-color: var(--pd-line); }
 .lc-seat-medals .lc-medal,
 .lc-seat-medals svg,
 .lc-seat-medals img {
-  width: clamp(20px, 56cqw, 40px);
-  height: clamp(20px, 56cqw, 40px);
-  margin: 0 -2px;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   display: block;
 }

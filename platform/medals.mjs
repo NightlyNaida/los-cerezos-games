@@ -440,6 +440,7 @@ const MEDAL_IMG = {
   "all.tried6": "all-map", "all.tried7": "all-tried7", "all.played10": "all-gamepad", "all.played50": "all-joystick",
   "all.played100": "all-flame", "all.played500": "all-volcano", "all.played1000": "all-played1000",
   "all.won10": "all-medal3", "all.won50": "all-medal2", "all.won100": "all-medal1", "all.won250": "all-crown", "all.won500": "all-won500",
+  "all.dev": "dev-diamond",
 
   "monopoly.first": "monopoly-dice", "monopoly.win": "trophy-blue", "monopoly.played10": "monopoly-briefcase", "monopoly.played50": "monopoly-played50",
   "monopoly.win10": "monopoly-bank", "monopoly.win25": "monopoly-city", "monopoly.set": "monopoly-houses",

@@ -35,6 +35,7 @@ export const STATS = {
   "all.played": "derived",
   "all.won": "derived",
   "all.tried": "derived",
+  "all.dev": "derived",
 
   "monopoly.played": "add",
   "monopoly.won": "add",
@@ -144,6 +145,7 @@ export const ACHIEVEMENTS = [
   a("all", "won100", 3, "🥇", "Сотня побед", "Выиграть 100 партий на сайте", "all.won", 100),
   a("all", "won250", 4, "👑", "Король сайта", "Выиграть 250 партий на сайте", "all.won", 250),
   a("all", "won500", 4, "🏆", "Абсолютный чемпион", "Выиграть 500 партий на сайте", "all.won", 500),
+  a("all", "dev", 4, "💎", "Создатель игр", "За разработку игр на платформе", "all.dev", 1),
 
   // ---------- Слопопопия ----------
   a("monopoly", "first", 1, "🎲", "Первый бросок", "Доиграть партию до конца", "monopoly.played", 1),

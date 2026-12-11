@@ -497,7 +497,9 @@ function showInvite(inv) {
 
 // ---------- Кнопка в шапке ----------
 const initial = (login) => esc((login || "?").trim().charAt(0).toUpperCase() || "?");
-const avaHtml = (url, login) => (url ? `<img src="${esc(url)}" alt="">` : initial(login));
+const avaHtml = (url, login) => (url ? `<img src="${esc(url)}" width="26" height="26" style="width:100%;height:100%;object-fit:cover;display:block" alt="">` : initial(login));
+const CHIP_AVA_STYLE = 'style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;overflow:hidden;flex:none"';
+const CHIP_BADGES_STYLE = 'style="display:inline-flex;align-items:center;gap:1px;min-width:22px;height:22px"';
 
 function chipHtml() {
   if (!signedIn()) {
@@ -505,19 +507,19 @@ function chipHtml() {
     if (cached && cached.login) {
       const badges = (cached.badges || []).map((id) => ACH_BY_ID[id]).filter(Boolean);
       return (
-        `<span class="lc-prof-ava">${avaHtml(cached.avatar, cached.login)}</span>` +
-        (badges.length ? `<span class="lc-prof-badges">${badges.map((a) => medalSvg(a, { size: 22 })).join("")}</span>` : `<span class="lc-prof-login">${esc(cached.login)}</span>`)
+        `<span class="lc-prof-ava" ${CHIP_AVA_STYLE}>${avaHtml(cached.avatar, cached.login)}</span>` +
+        (badges.length ? `<span class="lc-prof-badges" ${CHIP_BADGES_STYLE}>${badges.map((a) => medalSvg(a, { size: 22 })).join("")}</span>` : `<span class="lc-prof-login">${esc(cached.login)}</span>`)
       );
     }
     const n = Object.keys(guest().unlocked).length;
-    return `<span class="lc-prof-ava">👤</span><span class="lc-prof-login">${S.ready ? "Войти" : "Профиль"}</span>${n ? `<span class="lc-prof-dot" title="Достижения на этом устройстве">${n}</span>` : ""}`;
+    return `<span class="lc-prof-ava" ${CHIP_AVA_STYLE}>👤</span><span class="lc-prof-login">${S.ready ? "Войти" : "Профиль"}</span>${n ? `<span class="lc-prof-dot" title="Достижения на этом устройстве">${n}</span>` : ""}`;
   }
   const p = S.data.profile;
   const badges = p.badges.map((id) => ACH_BY_ID[id]).filter(Boolean);
   const alerts = S.data.incoming.length + S.data.invites.length;
   return (
-    `<span class="lc-prof-ava">${avaHtml(p.avatar, p.login)}</span>` +
-    (badges.length ? `<span class="lc-prof-badges">${badges.map((a) => medalSvg(a, { size: 22 })).join("")}</span>` : `<span class="lc-prof-login">${esc(p.login)}</span>`) +
+    `<span class="lc-prof-ava" ${CHIP_AVA_STYLE}>${avaHtml(p.avatar, p.login)}</span>` +
+    (badges.length ? `<span class="lc-prof-badges" ${CHIP_BADGES_STYLE}>${badges.map((a) => medalSvg(a, { size: 22 })).join("")}</span>` : `<span class="lc-prof-login">${esc(p.login)}</span>`) +
     (alerts ? `<span class="lc-prof-dot">${alerts}</span>` : "")
   );
 }
@@ -526,6 +528,7 @@ function makeChip() {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "lc-prof";
+  b.style.cssText = "display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 8px 0 3px;flex-shrink:0";
   b.title = "Профиль, достижения и друзья";
   b.addEventListener("click", (e) => {
     e.stopPropagation();

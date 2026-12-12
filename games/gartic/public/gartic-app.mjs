@@ -395,7 +395,7 @@ function renderPlay(d) {
     app.innerHTML =
       header(`Комната ${d.code}`, { exit: true }) +
       `<main class="play-wrap">${headerBar}
-        ${G.prompt ? `<div class="prompt-box"><p class="muted" style="margin:0 0 0.5rem">Что здесь нарисовано?</p><img class="prompt-img" src="${esc(G.prompt.value)}" alt="Рисунок" /></div>` : ""}
+        ${G.prompt ? `<div class="prompt-box"><p class="muted" style="margin:0 0 0.5rem">Что здесь нарисовано?</p>${G.prompt.value ? `<img class="prompt-img" src="${esc(G.prompt.value)}" alt="Рисунок" />` : `<div class="prompt-phrase muted"><i>Игрок не успел нарисовать — придумай подпись наугад!</i></div>`}</div>` : ""}
         <section class="panel">
           <label class="field">${G.round === 0 ? "Придумайте смешную или необычную фразу:" : "Опишите рисунок одной фразой:"}
             <input id="phraseInput" maxlength="90" autocomplete="off" placeholder="Например: Кот в скафандре варит борщ" value="${esc(S.textDraft)}" />
@@ -464,7 +464,7 @@ function renderAlbum(d) {
         }).join("");
         return `<div class="album-step">
           <div class="step-author">${avatarHtml(author?.avatar, "sm")}<span>${esc(author?.name || "?")}</span><span class="muted">${st.kind === "text" ? (si === 0 ? "придумал фразу" : "угадал") : "нарисовал"}</span></div>
-          ${st.kind === "text" ? `<div class="step-text">${esc(st.value)}</div>` : `<img class="step-img" src="${esc(st.value)}" alt="Рисунок" />`}
+          ${st.kind === "text" ? `<div class="step-text">${esc(st.value)}</div>` : st.value ? `<img class="step-img" src="${esc(st.value)}" alt="Рисунок" />` : `<div class="step-text muted"><i>(не успел нарисовать)</i></div>`}
           <div class="react-row">${reacts}</div>
         </div>`;
       }).join("")}</div>

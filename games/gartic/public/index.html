@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#7b4dff" />
+    <meta property="og:title" content="Испорченный телефон" />
+    <title>Испорченный телефон</title>
+    <link rel="icon" href="favicon.svg" />
+    <link rel="stylesheet" href="gartic.css" />
+    <link rel="stylesheet" href="/platform/nav.css" />
+    <script>
+      (() => {
+        const key = "msc:theme";
+        const system = matchMedia("(prefers-color-scheme: dark)");
+        const apply = () => {
+          let choice;
+          try { choice = localStorage.getItem(key); } catch {}
+          document.documentElement.dataset.theme = choice === "dark" || (choice !== "light" && system.matches) ? "dark" : "light";
+        };
+        apply();
+        system.addEventListener("change", apply);
+        addEventListener("storage", (e) => e.key === key && apply());
+        document.addEventListener("click", (e) => {
+          if (!e.target.closest("#themeToggle")) return;
+          const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+          try { localStorage.setItem(key, next); } catch {}
+          apply();
+        });
+      })();
+    </script>
+    <script type="module" src="gartic-app.mjs"></script>
+    <script type="module" src="/platform/nav.mjs" data-game="gartic"></script>
+  </head>
+  <body>
+    <div id="app"><p class="loading">Загрузка…</p></div>
+    <dialog id="dlg"></dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
